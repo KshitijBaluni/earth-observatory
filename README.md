@@ -33,4 +33,4 @@ Earth Observatory is an environmental intelligence and research platform. Its au
 
 ## License
 
-[MIT](LICENSE)
+All rights reserved. See [LICENSE](LICENSE). Collaboration is by invitation only.
