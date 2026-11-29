@@ -30,3 +30,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md). Using Claude Code? It reads [CLAUDE.md]
 ## Disclaimer
 
 Earth Observatory is an environmental intelligence and research platform. Its automated observations are indicators requiring appropriate interpretation and, where necessary, field verification. The platform does not independently establish legal violations or certify ecological restoration outcomes.
+
+## License
+
+[MIT](LICENSE)
