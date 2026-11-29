@@ -1,10 +1,8 @@
 name: Deploy to GitHub Pages
 
-# Manual-only: Pages is unavailable for this private repo on the current plan.
-# When Pages is enabled (public repo or paid plan), restore:
-#   push:
-#     branches: [main]
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
