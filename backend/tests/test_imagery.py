@@ -1,7 +1,7 @@
 """Imagery endpoint and CDSE client. The CDSE API is mocked; tests never call it."""
 
 import json
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 import pytest
@@ -30,18 +30,40 @@ def keyed(settings, tmp_path):
     )
 
 
-class FakeCdse:
-    """Mock CDSE: token endpoint + Process API. Records every request."""
+CATALOG = "/api/v1/catalog/1.0.0/search"
 
-    def __init__(self, process_status=200, content=PNG):
+
+def feature(scene_id: str, when: str, cloud: float | None) -> dict:
+    props = {"datetime": when}
+    if cloud is not None:
+        props["eo:cloud_cover"] = cloud
+    return {"type": "Feature", "id": scene_id, "properties": props}
+
+
+SCENE = feature("S2A_MSIL2A_20260601T143731_N0511_R096_T20MQB_20260601T201043", "2026-06-01T14:47:12Z", 3.2)
+
+
+class FakeCdse:
+    """Mock CDSE: token endpoint, Catalog search and Process API. Records every request."""
+
+    def __init__(self, process_status=200, content=PNG, scenes=None, catalog_status=200):
         self.requests: list[httpx.Request] = []
         self.process_status = process_status
         self.content = content
+        self.scenes = [SCENE] if scenes is None else scenes
+        self.catalog_status = catalog_status
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         self.requests.append(req)
         if req.url.path.endswith("/openid-connect/token"):
             return httpx.Response(200, json={"access_token": "tok-1", "expires_in": 600})
+        if req.url.path == CATALOG:
+            assert req.headers["Authorization"] == "Bearer tok-1"
+            if self.catalog_status != 200:
+                return httpx.Response(self.catalog_status, text=f"error {SECRET}")
+            return httpx.Response(
+                200, json={"type": "FeatureCollection", "features": self.scenes, "context": {"limit": 100}}
+            )
         assert req.url.path == "/api/v1/process"
         assert req.headers["Authorization"] == "Bearer tok-1"
         return httpx.Response(self.process_status, content=self.content)
@@ -49,6 +71,10 @@ class FakeCdse:
     @property
     def renders(self) -> list[dict]:
         return [json.loads(r.content) for r in self.requests if r.url.path == "/api/v1/process"]
+
+    @property
+    def searches(self) -> list[dict]:
+        return [json.loads(r.content) for r in self.requests if r.url.path == CATALOG]
 
 
 def make_client(settings, fake: FakeCdse) -> TestClient:
@@ -223,3 +249,129 @@ def test_file_path_is_sanitised(keyed):
     for record_id in ("../../etc/passwd", "..", "."):
         p = imagery.file_path(keyed, record_id, "ndvi", "after")
         assert p.parent.parent == keyed.imagery_dir and p.parent.name not in ("..", ".")
+
+
+def test_scene_metadata_is_stored_and_listed(keyed):
+    fake = FakeCdse()
+    with make_client(keyed, fake) as c:
+        add_live_alert(c, date(2026, 6, 15))
+        r = c.get(f"/api/v1/imagery/{LIVE_ID}/truecolor/before.png")
+        index = c.get(f"/api/v1/imagery/{LIVE_ID}").json()
+        with c.app.state.sessionmaker() as s:
+            asset = s.scalar(select(ImageryAsset))
+    assert r.status_code == 200
+    search = fake.searches[0]
+    assert search["collections"] == ["sentinel-2-l2a"]
+    assert search["datetime"] == "2026-04-16T00:00:00Z/2026-06-14T23:59:59Z"
+    assert search["filter"] == "eo:cloud_cover <= 60" and search["filter-lang"] == "cql2-text"
+    assert search["bbox"] == fake.renders[0]["input"]["bounds"]["bbox"]
+    assert asset.scene_id == SCENE["id"] and asset.cloud_pct == 3.2
+    assert asset.captured_at.replace(tzinfo=None) == datetime(2026, 6, 1, 14, 47, 12)
+    listed = next(i for i in index["images"] if i["kind"] == "truecolor" and i["period"] == "before")
+    assert listed["scene"] == {
+        "id": SCENE["id"],
+        "captured_at": "2026-06-01T14:47:12+00:00",
+        "cloud_pct": 3.2,
+    }
+    assert all(i["scene"] is None for i in index["images"] if i is not listed)
+
+
+def test_ndvi_reuses_the_true_colour_scene_lookup(keyed):
+    fake = FakeCdse()
+    with make_client(keyed, fake) as c:
+        add_live_alert(c)
+        for kind in ("truecolor", "ndvi"):
+            assert c.get(f"/api/v1/imagery/{LIVE_ID}/{kind}/before.png").status_code == 200
+        with c.app.state.sessionmaker() as s:
+            ids = {a.scene_id for a in s.scalars(select(ImageryAsset))}
+    assert len(fake.searches) == 1 and len(fake.renders) == 2
+    assert ids == {SCENE["id"]}
+
+
+def test_no_scene_in_window_is_404_without_a_render(keyed):
+    fake = FakeCdse(scenes=[])
+    with make_client(keyed, fake) as c:
+        add_live_alert(c)
+        r = c.get(f"/api/v1/imagery/{LIVE_ID}/truecolor/after.png")
+        with c.app.state.sessionmaker() as s:
+            assert s.scalar(select(ImageryAsset)) is None
+    assert r.status_code == 404 and "No Sentinel-2 scene" in r.json()["detail"]
+    assert not fake.renders
+
+
+def test_catalog_failure_still_renders_without_metadata(keyed, caplog):
+    fake = FakeCdse(catalog_status=500)
+    with make_client(keyed, fake) as c:
+        add_live_alert(c)
+        r = c.get(f"/api/v1/imagery/{LIVE_ID}/truecolor/after.png")
+        with c.app.state.sessionmaker() as s:
+            asset = s.scalar(select(ImageryAsset))
+    assert r.status_code == 200 and len(fake.renders) == 1
+    assert asset.scene_id is None and asset.captured_at is None and asset.cloud_pct is None
+    assert "Scene search failed" in caplog.text and SECRET not in caplog.text
+
+
+def test_pick_scene_least_cloud_then_most_recent():
+    features = [
+        feature("a", "2026-06-01T10:00:00Z", 12.0),
+        feature("b", "2026-06-03T10:00:00Z", 4.0),
+        feature("c", "2026-06-09T10:00:00Z", 4.0),
+        feature("d", "2026-06-11T10:00:00Z", None),
+        {"id": "no-date", "properties": {"eo:cloud_cover": 0}},
+        {"properties": {"datetime": "2026-06-12T10:00:00Z", "eo:cloud_cover": 0}},
+    ]
+    scene = imagery.pick_scene(features)
+    assert scene.scene_id == "c" and scene.cloud_pct == 4.0
+    assert scene.captured_at == datetime(2026, 6, 9, 10, tzinfo=UTC)
+    assert imagery.pick_scene([feature("d", "2026-06-11T10:00:00Z", None)]).scene_id == "d"
+    assert imagery.pick_scene([]) is None
+
+
+def test_catalog_search_follows_next_pages(keyed):
+    pages = {
+        None: {"features": [feature("p1", "2026-06-01T10:00:00Z", 30.0)], "context": {"next": 1}},
+        1: {"features": [feature("p2", "2026-06-05T10:00:00Z", 2.0)], "context": {"next": 2}},
+        2: {"features": [], "context": {"next": 3}},
+    }
+    bodies = []
+
+    def handler(req):
+        if req.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 600})
+        body = json.loads(req.content)
+        bodies.append(body)
+        return httpx.Response(200, json=pages[body.get("next")])
+
+    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)))
+    features = cdse.search_scenes(imagery.catalog_body([0, 0, 1, 1], date(2026, 6, 1), date(2026, 6, 30)))
+    assert [f["id"] for f in features] == ["p1", "p2"]
+    assert [b.get("next") for b in bodies] == [None, 1, 2]  # stops on an empty page
+    assert all(b["limit"] == 100 for b in bodies)
+
+
+def test_catalog_search_stops_after_max_pages(keyed):
+    calls = []
+
+    def handler(req):
+        if req.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 600})
+        calls.append(1)
+        n = len(calls)
+        return httpx.Response(
+            200, json={"features": [feature(f"s{n}", "2026-06-01T10:00:00Z", 5.0)], "context": {"next": n}}
+        )
+
+    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)))
+    assert len(cdse.search_scenes({"limit": 100})) == imagery.CATALOG_MAX_PAGES
+    assert len(calls) == imagery.CATALOG_MAX_PAGES
+
+
+def test_catalog_bad_json_is_an_imagery_error(keyed):
+    def handler(req):
+        if req.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "tok", "expires_in": 600})
+        return httpx.Response(200, text="<html>maintenance</html>")
+
+    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(imagery.ImageryError):
+        cdse.search_scenes({})

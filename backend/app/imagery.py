@@ -11,6 +11,15 @@ Quota:    the free CDSE account has a capped monthly processing quota. Each rend
           (well under one processing unit). IMAGERY_DAILY_LIMIT caps new renders per UTC day; cached images
           are always served.
 
+Scene:    before rendering, the CDSE Catalog API (STAC) lists the Sentinel-2 L2A scenes in the window:
+          POST {CDSE_BASE_URL}/api/v1/catalog/1.0.0/search, body as in sentinelhub-py 3.12
+          `SentinelHubCatalog.search` (collections, datetime, bbox, cql2-text filter, fields, limit; the next
+          page is requested with `next` from the response's `context.next`). The least cloudy scene (ties:
+          the most recent) is stored as scene_id, captured_at and cloud_pct. The Process API's leastCC
+          mosaic puts that scene on top but can fill no-data gaps from other scenes in the window, so it is
+          the main scene, not necessarily the only one. No scene in the window: nothing is rendered and no
+          quota is spent. Catalog failure: the image is still rendered, without scene metadata.
+
 Per alert: true colour and NDVI, "before" (least cloudy scene in the BEFORE_DAYS before the alert date)
 and "after" (least cloudy scene from the alert date up to AFTER_DAYS later, never past today).
 A thumbnail shows what the satellite saw in that window. It is context for a reviewer, not proof that
@@ -67,8 +76,19 @@ function evaluatePixel(s) {
 }
 
 
+CATALOG_PAGE = 100  # the Catalog API's maximum page size
+CATALOG_MAX_PAGES = 5  # a 60-day window over one small box has far fewer scenes than 500
+
+
 class ImageryError(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class Scene:
+    scene_id: str
+    captured_at: datetime
+    cloud_pct: float | None
 
 
 def attribution(year: int) -> str:
@@ -120,6 +140,44 @@ def process_body(bbox: list[float], start: date, end: date, kind: Kind) -> dict:
     }
 
 
+def catalog_body(bbox: list[float], start: date, end: date) -> dict:
+    return {
+        "collections": ["sentinel-2-l2a"],
+        "datetime": f"{start}T00:00:00Z/{end}T23:59:59Z",
+        "bbox": bbox,
+        "filter": f"eo:cloud_cover <= {MAX_CLOUD_PCT}",  # same limit as the Process API's maxCloudCoverage
+        "filter-lang": "cql2-text",
+        "fields": {"include": ["id", "properties.datetime", "properties.eo:cloud_cover"], "exclude": []},
+        "limit": CATALOG_PAGE,
+    }
+
+
+def _parse_time(value: str) -> datetime:
+    t = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def pick_scene(features: list[dict]) -> Scene | None:
+    """Least cloudy scene; on a tie the most recent. Features without an id or date are ignored."""
+    scenes = []
+    for f in features:
+        props = f.get("properties") or {}
+        try:
+            when = _parse_time(props["datetime"])
+            scene_id = str(f["id"])[:160]
+        except (KeyError, TypeError, ValueError):
+            continue
+        cloud = props.get("eo:cloud_cover")
+        cloud = float(cloud) if isinstance(cloud, int | float) else None
+        scenes.append(Scene(scene_id, when, cloud))
+    if not scenes:
+        return None
+    return min(
+        scenes,
+        key=lambda sc: (sc.cloud_pct if sc.cloud_pct is not None else 101.0, -sc.captured_at.timestamp()),
+    )
+
+
 def file_path(settings: Settings, record_id: str, kind: Kind, period: Period) -> Path:
     safe = re.sub(r"[^A-Za-z0-9._-]", "_", record_id)[:64].lstrip(".") or "_"  # never "." or ".."
     return settings.imagery_dir / safe / f"{kind}-{period}.png"
@@ -169,26 +227,47 @@ class CdseClient:
             raise ImageryError(f"CDSE token request failed: {type(exc).__name__}") from None
         return self._token.value
 
-    def render(self, body: dict) -> bytes:
-        url = f"{self._settings.cdse_base_url.rstrip('/')}/api/v1/process"
+    def _post(self, path: str, body: dict, accept: str, what: str) -> httpx.Response:
+        """POST with the bearer token; on a 401 fetch a new token once. Raises on any other non-200."""
+        url = f"{self._settings.cdse_base_url.rstrip('/')}{path}"
         for attempt in range(2):
             try:
                 resp = self._http().post(
-                    url,
-                    json=body,
-                    headers={"Authorization": f"Bearer {self.token()}", "Accept": "image/png"},
+                    url, json=body, headers={"Authorization": f"Bearer {self.token()}", "Accept": accept}
                 )
             except httpx.HTTPError as exc:
-                raise ImageryError(f"CDSE process request failed: {type(exc).__name__}") from None
+                raise ImageryError(f"CDSE {what} request failed: {type(exc).__name__}") from None
             if resp.status_code == 401 and attempt == 0:
                 self._token = _Token()  # token revoked or expired early: fetch a new one once
                 continue
             if resp.status_code != 200:
-                raise ImageryError(f"CDSE process request failed: HTTP {resp.status_code}")
-            if not resp.content.startswith(b"\x89PNG"):
-                raise ImageryError("CDSE process request returned something other than a PNG")
-            return resp.content
-        raise ImageryError("CDSE process request failed: HTTP 401")
+                raise ImageryError(f"CDSE {what} request failed: HTTP {resp.status_code}")
+            return resp
+        raise ImageryError(f"CDSE {what} request failed: HTTP 401")
+
+    def render(self, body: dict) -> bytes:
+        resp = self._post("/api/v1/process", body, "image/png", "process")
+        if not resp.content.startswith(b"\x89PNG"):
+            raise ImageryError("CDSE process request returned something other than a PNG")
+        return resp.content
+
+    def search_scenes(self, body: dict) -> list[dict]:
+        """All Catalog features for a search body, following `context.next` up to CATALOG_MAX_PAGES."""
+        features: list[dict] = []
+        page = dict(body)
+        for _ in range(CATALOG_MAX_PAGES):
+            resp = self._post("/api/v1/catalog/1.0.0/search", page, "application/geo+json", "catalog")
+            try:
+                data = resp.json()
+                new = data["features"]
+                nxt = (data.get("context") or {}).get("next")
+            except (ValueError, KeyError, TypeError, AttributeError):
+                raise ImageryError("CDSE catalog request returned an unexpected response") from None
+            features.extend(f for f in new if isinstance(f, dict))
+            if nxt is None or not new:
+                break
+            page = {**body, "next": nxt}
+        return features
 
 
 def today_utc() -> date:
