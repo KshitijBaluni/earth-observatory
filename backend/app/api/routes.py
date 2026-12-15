@@ -26,9 +26,11 @@ from app.ui_shape import to_ui
 
 router = APIRouter()
 Mode = Literal["demo", "live"]
-# Live alerts grow by hundreds a day, so the UI bootstrap only carries a recent window.
-LIVE_WINDOW_DAYS = 7
+# Live records grow by hundreds a day, so the UI bootstrap only carries a recent window.
+LIVE_WINDOW_DAYS = 7  # alerts (FIRMS: near real time)
 LIVE_ALERT_LIMIT = 3000
+LIVE_SPECIES_DAYS = 30  # occurrences arrive in GBIF days or weeks after observation
+LIVE_SPECIES_LIMIT = 3000
 
 COLLECTIONS: dict[str, type] = {
     "alerts": Alert,
@@ -64,13 +66,13 @@ def _rows(
     return [to_ui(r) for r in session.scalars(q)]
 
 
-def _live_alerts(session: Session) -> list[dict[str, Any]]:
-    since = (datetime.now(UTC) - timedelta(days=LIVE_WINDOW_DAYS)).date()
+def _recent(session: Session, model: type, days: int, limit: int) -> list[dict[str, Any]]:
+    since = (datetime.now(UTC) - timedelta(days=days)).date()
     q = (
-        select(Alert)
-        .where(Alert.is_demo.is_(False), Alert.observed_on >= since)
-        .order_by(Alert.observed_on.desc(), Alert.pk)
-        .limit(LIVE_ALERT_LIMIT)
+        select(model)
+        .where(model.is_demo.is_(False), model.observed_on >= since)
+        .order_by(model.observed_on.desc(), model.pk)
+        .limit(limit)
     )
     return [to_ui(r) for r in session.scalars(q)]
 
@@ -117,12 +119,14 @@ def health(session: SessionDep) -> dict[str, str]:
 def bootstrap(session: SessionDep, mode: Mode = "demo") -> dict[str, Any]:
     """Everything the current single-page UI needs in one request.
 
-    Live alerts are limited to the last LIVE_WINDOW_DAYS days (newest first, at most LIVE_ALERT_LIMIT).
-    Use /api/v1/alerts?mode=live for paging through everything.
+    Live alerts and species records are limited to a recent window (newest first, capped).
+    Use /api/v1/{collection}?mode=live to page through everything.
     """
     return {
         "mode": mode,
-        "live_window": {"days": LIVE_WINDOW_DAYS, "limit": LIVE_ALERT_LIMIT} if mode == "live" else None,
+        "live_window": {"days": LIVE_WINDOW_DAYS, "species_days": LIVE_SPECIES_DAYS}
+        if mode == "live"
+        else None,
         "regions": [
             {
                 "key": r.key,
@@ -135,10 +139,14 @@ def bootstrap(session: SessionDep, mode: Mode = "demo") -> dict[str, Any]:
             }
             for r in session.scalars(select(Region).order_by(Region.key))
         ],
-        "alerts": _live_alerts(session) if mode == "live" else _rows(session, Alert, mode),
+        "alerts": _recent(session, Alert, LIVE_WINDOW_DAYS, LIVE_ALERT_LIMIT)
+        if mode == "live"
+        else _rows(session, Alert, mode),
         "restoration": _rows(session, RestorationSite, mode),
         "human_activity": _rows(session, HumanActivity, mode),
-        "biodiversity": _rows(session, Occurrence, mode),
+        "biodiversity": _recent(session, Occurrence, LIVE_SPECIES_DAYS, LIVE_SPECIES_LIMIT)
+        if mode == "live"
+        else _rows(session, Occurrence, mode),
         "evidence": _rows(session, Evidence, mode),
         "sources": _sources(session),
     }

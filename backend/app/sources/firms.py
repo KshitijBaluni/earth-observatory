@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.models import Alert, DataSource, Region
 from app.regions import PILOT_BBOX
+from app.sources.base import http_client
 
 # httpx logs every request URL at INFO, which would leak the MAP_KEY.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -33,7 +34,6 @@ BASE_URL = "https://firms.modaps.eosdis.nasa.gov/api/area/csv"
 SENSORS = ("VIIRS_NOAA20_NRT", "VIIRS_NOAA21_NRT")
 DAY_RANGE = 2  # overlap between 3-hourly runs, so late-arriving detections are caught
 EXPECTED_HEADER = "latitude,longitude,bright_ti4"
-TIMEOUT = httpx.Timeout(60.0, connect=10.0)
 # FIRMS VIIRS confidence is categorical. Mapped to an ordinal score for sorting, not a probability.
 CONFIDENCE = {"l": 0.3, "n": 0.6, "h": 0.9}
 SATELLITE = {"N20": "NOAA-20", "N21": "NOAA-21", "N": "Suomi NPP"}
@@ -55,14 +55,6 @@ class FirmsAdapter:
     def enabled(self, settings: Settings) -> bool:
         return bool(settings.firms_map_key)
 
-    @staticmethod
-    def default_client() -> httpx.Client:
-        # FIRMS publishes an IPv6 address that times out on some networks, and httpx does not fall
-        # back to IPv4 the way browsers and curl do. Binding to 0.0.0.0 forces IPv4.
-        return httpx.Client(
-            timeout=TIMEOUT, transport=httpx.HTTPTransport(local_address="0.0.0.0", retries=2)
-        )
-
     def fetch_csv(
         self, client: httpx.Client, settings: Settings, sensor: str, bbox: tuple[float, ...]
     ) -> str:
@@ -83,7 +75,7 @@ class FirmsAdapter:
     def run(self, session: Session, settings: Settings) -> int:
         regions = {r.key: r for r in session.scalars(select(Region))}
         changed = 0
-        client = self._client or self.default_client()
+        client = self._client or http_client()
         try:
             for region_key, bbox in PILOT_BBOX.items():
                 for sensor in SENSORS:
