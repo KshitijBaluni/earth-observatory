@@ -107,7 +107,7 @@ class Occurrence(Record, Base):
     iucn_status: Mapped[str | None] = mapped_column(String(4))
     basis: Mapped[str | None] = mapped_column(String(60))
     observed_on: Mapped[date | None] = mapped_column(Date)
-    invasive: Mapped[bool] = mapped_column(Boolean, default=False)
+    invasive: Mapped[bool | None] = mapped_column(Boolean)  # None = not reported by the source
 
 
 class Evidence(Record, Base):

@@ -2,6 +2,7 @@
 
 from typing import Protocol
 
+import httpx
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -20,3 +21,16 @@ class SourceAdapter(Protocol):
     def run(self, session: Session, settings: Settings) -> int:
         """Fetch, upsert, commit. Returns rows added or updated."""
         ...
+
+
+def http_client(timeout: float = 60.0) -> httpx.Client:
+    """HTTP client for source APIs.
+
+    Forces IPv4: some providers (FIRMS) publish IPv6 addresses that time out on some networks,
+    and httpx does not fall back to IPv4 the way browsers and curl do.
+    """
+    return httpx.Client(
+        timeout=httpx.Timeout(timeout, connect=10.0),
+        transport=httpx.HTTPTransport(local_address="0.0.0.0", retries=2),
+        headers={"User-Agent": "earth-observatory/0.1"},
+    )

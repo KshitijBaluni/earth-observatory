@@ -14,7 +14,7 @@
 ## Run and test
 - `cd backend && uv run uvicorn app.main:app --reload` → http://localhost:8000 (API docs at `/docs`)
 - `docker compose up --build` for the full stack
-- `cd backend && uv run python -m app.jobs.run_once "NASA FIRMS"` runs one source now (needs its key in `.env`)
+- `cd backend && uv run python -m app.jobs.run_once "NASA FIRMS"` (or `"GBIF"`) runs one source now (FIRMS needs its key in `.env`)
 - `cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .` before every PR
 
 ## Rules
@@ -26,7 +26,7 @@
 - Official APIs only. No scraping.
 - Tests must not call real source APIs: mock them with `httpx.MockTransport` (see `tests/test_firms.py`).
 - Never log or store request URLs that contain a key. Redact secrets from errors (`app.jobs.scheduler.redact`).
-- No personal data (emails, phone numbers) in the repo.
+- No personal data (emails, phone numbers, observer names) in the repo or test fixtures. Don't store observer names from sources.
 - Don't refactor `frontend/index.html` ad hoc. Propose a split into `src/` first (tracked as an issue).
 - One change per PR. Branches: `feat/`, `fix/`, `docs/`.
 - When running as the GitHub agent: open a PR, never push to `main`, never merge. Keep the PR scoped to the issue.

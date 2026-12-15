@@ -96,6 +96,8 @@ def to_ui(row: Any) -> dict[str, Any]:
         if value is None and ui_key in OPTIONAL_KEYS:
             continue  # e.g. evidence has no coordinates; the UI expects the key to be absent
         out[ui_key] = value.isoformat() if typ == "date" and value is not None else value
+    if not row.is_demo:
+        out["licence"] = row.licence  # live data: show the licence with every record (CC BY requires it)
     out["kind"] = kind
     return out
 
