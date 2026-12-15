@@ -138,7 +138,7 @@ docker compose up -d --build
 ## Phases
 
 0. ✅ **Scaffold**: FastAPI, SQLite, Alembic, Docker Compose, demo seed from today's arrays, UI reads from `/api`. Demo looks identical. The page falls back to its inline data without a backend, so GitHub Pages keeps working.
-1. **First live data**: FIRMS ✅ + GBIF adapters, worker schedule, Data sources view shows real run status.
+1. **First live data**: FIRMS ✅ + GBIF adapters, worker schedule, Connected mode shows live records ✅ (last 7 days in the bootstrap; 3D terrain shows one marker per grid cell when a region has more than 80), Data sources view shows real run status.
 2. **Forest + imagery**: GFW alerts. Copernicus thumbnails for each alert (before/after true colour + NDVI).
 3. **Context layers**: PDOK, Mangrove Watch, restoration NDVI time series.
 4. **Hardening**: auth for collaborators, Litestream backups, deploy pipeline, attributions page, Postgres if needed.

@@ -5,6 +5,7 @@ Demo and live data are never mixed in one response.
 """
 
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -25,6 +26,9 @@ from app.ui_shape import to_ui
 
 router = APIRouter()
 Mode = Literal["demo", "live"]
+# Live alerts grow by hundreds a day, so the UI bootstrap only carries a recent window.
+LIVE_WINDOW_DAYS = 7
+LIVE_ALERT_LIMIT = 3000
 
 COLLECTIONS: dict[str, type] = {
     "alerts": Alert,
@@ -57,6 +61,17 @@ def _rows(
     q = q.order_by(model.pk).offset(offset)
     if limit is not None:
         q = q.limit(limit)
+    return [to_ui(r) for r in session.scalars(q)]
+
+
+def _live_alerts(session: Session) -> list[dict[str, Any]]:
+    since = (datetime.now(UTC) - timedelta(days=LIVE_WINDOW_DAYS)).date()
+    q = (
+        select(Alert)
+        .where(Alert.is_demo.is_(False), Alert.observed_on >= since)
+        .order_by(Alert.observed_on.desc(), Alert.pk)
+        .limit(LIVE_ALERT_LIMIT)
+    )
     return [to_ui(r) for r in session.scalars(q)]
 
 
@@ -100,9 +115,14 @@ def health(session: SessionDep) -> dict[str, str]:
 
 @router.get("/api/v1/bootstrap")
 def bootstrap(session: SessionDep, mode: Mode = "demo") -> dict[str, Any]:
-    """Everything the current single-page UI needs in one request."""
+    """Everything the current single-page UI needs in one request.
+
+    Live alerts are limited to the last LIVE_WINDOW_DAYS days (newest first, at most LIVE_ALERT_LIMIT).
+    Use /api/v1/alerts?mode=live for paging through everything.
+    """
     return {
         "mode": mode,
+        "live_window": {"days": LIVE_WINDOW_DAYS, "limit": LIVE_ALERT_LIMIT} if mode == "live" else None,
         "regions": [
             {
                 "key": r.key,
@@ -115,7 +135,7 @@ def bootstrap(session: SessionDep, mode: Mode = "demo") -> dict[str, Any]:
             }
             for r in session.scalars(select(Region).order_by(Region.key))
         ],
-        "alerts": _rows(session, Alert, mode),
+        "alerts": _live_alerts(session) if mode == "live" else _rows(session, Alert, mode),
         "restoration": _rows(session, RestorationSite, mode),
         "human_activity": _rows(session, HumanActivity, mode),
         "biodiversity": _rows(session, Occurrence, mode),
