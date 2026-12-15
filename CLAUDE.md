@@ -2,7 +2,7 @@
 
 ## Architecture
 `docs/ARCHITECTURE.md` is the source of truth. Phase 0 (scaffold) is done.
-- `frontend/index.html`: the whole UI (HTML + CSS + JS, three.js r128 from cdnjs, Inter from Google Fonts). Its inline demo arrays (`AL`, `RE`, `HI`, `BI`, `EV`, `SRC`) are the fallback when no API answers. `boot()` at the end loads `/api/v1/bootstrap` and replaces them in place.
+- `frontend/index.html`: the whole UI (HTML + CSS + JS, three.js r128 from cdnjs, Inter from Google Fonts). Its inline demo arrays (`AL`, `RE`, `HI`, `BI`, `EV`, `SRC`) are the fallback when no API answers. `boot()` at the end loads `/api/v1/bootstrap` and replaces them in place. `setMode()` loads `?mode=live` on first switch to Connected mode and swaps the arrays; demo and live are never mixed. The globe and terrain rebuild markers from the current arrays on each render.
 - `backend/`: Python 3.12, FastAPI, SQLAlchemy 2 + Alembic on SQLite (WAL), APScheduler worker. `uv` manages deps.
   - `app/models.py` tables, `app/ui_shape.py` maps rows to the UI's short keys, `app/api/routes.py` endpoints.
   - `app/sources/` one adapter per provider (implements `SourceAdapter`, registered in `ADAPTERS`). `app/jobs/scheduler.py` runs them and logs each run in `source_run`.
