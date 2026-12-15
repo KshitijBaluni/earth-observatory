@@ -8,3 +8,8 @@ about: Propose a change
 **Proposal**
 
 **Data source / licence (if any)**
+
+- [ ] Licence allows commercial use
+- [ ] Official API (no scraping)
+
+**Phase (see `docs/ARCHITECTURE.md`)**
