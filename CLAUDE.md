@@ -17,6 +17,7 @@
 - `cd backend && uv run python -m app.jobs.run_once "NASA FIRMS"` (or `"GBIF"`) runs one source now (FIRMS needs its key in `.env`)
 - Or through the running API: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" localhost:8000/api/v1/admin/ingest/GBIF` (set `ADMIN_TOKEN` in `.env`). The token never goes to the browser, so the UI has no trigger button.
 - `cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .` before every PR
+- Frontend formatting: `npm ci` once, then `npm run format` (Prettier 3, width 110) after editing `frontend/`. CI runs `npm run format:check`. Prettier is dev-only; there is still no build step. `js/data/world.js` is excluded.
 
 ## Rules
 - Keep demo-data labelling visible (banner, mode toggle, "Demo"/"Illustrative" source fields).

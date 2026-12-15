@@ -47,6 +47,7 @@ The page needs internet for three.js (cdnjs) and Inter (Google Fonts).
 
 ```bash
 cd backend && uv run pytest && uv run ruff check .
+npm ci && npm run format:check   # frontend formatting (Prettier, dev-only)
 ```
 
 ## Live demo
@@ -70,7 +71,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Us
 4. Hardening: collaborator login, backups, deploy pipeline, attributions page.
 5. AI features in the product (evidence summaries, alert triage).
 
-Also: split the frontend into files ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), in progress), accessibility pass ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4)), vendor CDN dependencies before any serious deployment.
+Also: split and format the frontend files ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), done once #28 and its follow-up merge), accessibility pass ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4)), vendor CDN dependencies before any serious deployment.
 
 ## Data and licensing
 

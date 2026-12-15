@@ -70,6 +70,8 @@ frontend/
   js/live.js           # mode toggle, API bootstrap, demo/live switching, boot()
 scripts/
   export-demo-data.mjs # regenerates demo_data.json from frontend/js/data/demo.js
+package.json           # dev-only: Prettier for frontend/ (nothing ships to users)
+.prettierrc.json       # printWidth 110; .prettierignore skips js/data/world.js
 docker/
   Dockerfile           # one image for api and worker
   Caddyfile
