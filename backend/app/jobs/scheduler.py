@@ -1,7 +1,7 @@
 """Ingest worker: runs each enabled source adapter on its interval.
 
 Run: python -m app.jobs.scheduler
-In phase 0 no adapters exist yet, so it only logs a heartbeat.
+Also logs an hourly heartbeat.
 """
 
 import logging
@@ -19,6 +19,14 @@ from app.sources import ADAPTERS, SourceAdapter
 log = logging.getLogger("worker")
 
 
+def redact(text: str, settings: Settings) -> str:
+    """Remove any configured credential from text before it is stored or logged."""
+    for secret in (settings.firms_map_key, settings.gfw_api_key, settings.cdse_client_secret):
+        if secret:
+            text = text.replace(secret, "<redacted>")
+    return text
+
+
 def run_adapter(adapter: SourceAdapter, factory: sessionmaker[Session], settings: Settings) -> SourceRun:
     """Run one adapter and record the outcome in source_run. Never raises."""
     with factory() as session:
@@ -29,8 +37,8 @@ def run_adapter(adapter: SourceAdapter, factory: sessionmaker[Session], settings
             run.rows_added = adapter.run(session, settings)
         except Exception as exc:  # one failing source must not stop the others
             session.rollback()
-            run.error = f"{type(exc).__name__}: {exc}"[:2000]
-            log.exception("Source %s failed", adapter.name)
+            run.error = redact(f"{type(exc).__name__}: {exc}", settings)[:2000]
+            log.error("Source %s failed: %s", adapter.name, run.error)
         run.finished_at = datetime.now(UTC)
         session.add(run)
         session.commit()

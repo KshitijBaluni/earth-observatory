@@ -53,7 +53,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Us
 ## Roadmap
 
 0. ✅ Scaffold: FastAPI, SQLite, Docker Compose. The UI reads from `/api`. Demo looks identical.
-1. First live data: NASA FIRMS fires, GBIF species records.
+1. First live data: NASA FIRMS fires (✅ ingesting), GBIF species records.
 2. Global Forest Watch alerts and Copernicus Sentinel imagery per alert.
 3. Context layers: PDOK, Global Mangrove Watch, restoration vegetation trends.
 4. Hardening: collaborator login, backups, deploy pipeline, attributions page.

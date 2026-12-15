@@ -98,7 +98,7 @@ POST /api/v1/admin/ingest/{source}              # token-protected manual trigger
 
 | # | Source | What | Access | Notes |
 |---|---|---|---|---|
-| 1 | NASA FIRMS | Active fire detections | Free `MAP_KEY`. `GET /api/area/csv/{KEY}/{SOURCE}/{bbox}/{days}` | 5,000 transactions per 10 min. Each day of range costs more. Poll every 3 h per region bbox. |
+| 1 ✅ | NASA FIRMS | Active fire detections | Free `MAP_KEY`. `GET /api/area/csv/{KEY}/{SOURCE}/{bbox}/{days}` | Built: `app/sources/firms.py`. VIIRS NOAA-20 + NOAA-21 (Suomi NPP NRT stopped 2026-11-02), 2-day window every 3 h = 20 transactions per run (limit 5,000 / 10 min). Key is in the URL path: httpx request logging is silenced and errors are redacted. Forces IPv4 (FIRMS IPv6 times out on some networks). |
 | 2 | GBIF | Species occurrences | No key for reads. `api.gbif.org/v1/occurrence/search` | Licence per record. Ingest only `license=CC0_1_0` and `CC_BY_4_0`; never CC BY-NC. Store the licence and dataset key for attribution. |
 | 3 | Global Forest Watch Data API | Integrated deforestation alerts, tree-cover loss | API key, `x-api-key` header. `POST /dataset/gfw_integrated_alerts/latest/query/json` with SQL + geometry | Confidence low/nominal/high maps to ours. Integrated alerts listed as CC BY 4.0 (RADD confirmed CC BY 4.0); confirm GLAD-L/GLAD-S2 terms before launch. |
 | 4 | Copernicus Data Space (Sentinel-1/2) | Imagery, NDVI, water indices | Free account → OAuth client (client credentials). `sentinelhub-py` with CDSE base URL `sh.dataspace.copernicus.eu` and CDSE token URL | Default sentinelhub-py URLs do not work for CDSE: set both. Sentinel data is free for commercial use with credit. The free processing quota is capped; production volume moves to paid Sentinel Hub (CREODIAS). |
@@ -138,7 +138,7 @@ docker compose up -d --build
 ## Phases
 
 0. ✅ **Scaffold**: FastAPI, SQLite, Alembic, Docker Compose, demo seed from today's arrays, UI reads from `/api`. Demo looks identical. The page falls back to its inline data without a backend, so GitHub Pages keeps working.
-1. **First live data**: FIRMS + GBIF adapters, worker schedule, Data sources view shows real run status.
+1. **First live data**: FIRMS ✅ + GBIF adapters, worker schedule, Data sources view shows real run status.
 2. **Forest + imagery**: GFW alerts. Copernicus thumbnails for each alert (before/after true colour + NDVI).
 3. **Context layers**: PDOK, Mangrove Watch, restoration NDVI time series.
 4. **Hardening**: auth for collaborators, Litestream backups, deploy pipeline, attributions page, Postgres if needed.
