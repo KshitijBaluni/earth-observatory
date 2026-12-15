@@ -10,7 +10,7 @@ def test_health(client):
 
 
 def test_bootstrap_demo_matches_static_page_exactly(client):
-    """Demo mode must serve exactly the records frontend/index.html generates."""
+    """Demo mode must serve exactly the records the static page (frontend/js/data/demo.js) generates."""
     body = client.get("/api/v1/bootstrap?mode=demo").json()
     for key in ["alerts", "restoration", "human_activity", "biodiversity", "evidence"]:
         assert body[key] == DEMO[key], key

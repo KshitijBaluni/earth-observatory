@@ -1,14 +1,10 @@
-// Extracts the demo data generated inline in frontend/index.html into
+// Runs the inline demo data in frontend/js/data/demo.js and writes it to
 // backend/app/seed/demo_data.json, so the API serves exactly what the page shows.
 // Usage: node scripts/export-demo-data.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import vm from "node:vm";
 
-const html = readFileSync(new URL("../frontend/index.html", import.meta.url), "utf8");
-const start = html.indexOf("<script>\nconst R=");
-const end = html.indexOf("const WORLD=");
-if (start < 0 || end < 0) throw new Error("Demo data block not found in frontend/index.html");
-const code = html.slice(start + "<script>\n".length, end);
+const code = readFileSync(new URL("../frontend/js/data/demo.js", import.meta.url), "utf8");
 
 const ctx = {};
 vm.runInNewContext(`${code};globalThis.out={R,ST,ECO,AL,RE,HI,BI,EV,SRC};`, ctx);

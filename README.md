@@ -55,7 +55,7 @@ https://kshitijbaluni.github.io/earth-observatory/ (redeploys on every push to `
 
 ## Stack
 
-FastAPI + SQLite (SQLAlchemy, Alembic), a scheduled ingest worker (APScheduler), Docker Compose (`api`, `worker`, optional `caddy` for HTTPS). The UI in `frontend/index.html` reads from the API and falls back to its built-in demo data when no backend is present (GitHub Pages). Details, data model and API: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+FastAPI + SQLite (SQLAlchemy, Alembic), a scheduled ingest worker (APScheduler), Docker Compose (`api`, `worker`, optional `caddy` for HTTPS). The UI in `frontend/` (plain HTML, CSS and ordered scripts, no build step) reads from the API and falls back to its built-in demo data when no backend is present (GitHub Pages). Details, data model and API: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Contribute
 
@@ -70,7 +70,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Us
 4. Hardening: collaborator login, backups, deploy pipeline, attributions page.
 5. AI features in the product (evidence summaries, alert triage).
 
-Also: split `index.html` into modules ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3)), accessibility pass ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4)), vendor CDN dependencies before any serious deployment.
+Also: split the frontend into files ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), in progress), accessibility pass ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4)), vendor CDN dependencies before any serious deployment.
 
 ## Data and licensing
 

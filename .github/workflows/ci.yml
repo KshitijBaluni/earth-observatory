@@ -32,7 +32,7 @@ jobs:
         with:
           node-version: "24"
       - run: node scripts/export-demo-data.mjs
-      - name: Seed file matches frontend/index.html
+      - name: Seed file matches frontend/js/data/demo.js
         run: git diff --exit-code backend/app/seed/demo_data.json
 
   docker:

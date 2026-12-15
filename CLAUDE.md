@@ -2,11 +2,11 @@
 
 ## Architecture
 `docs/ARCHITECTURE.md` is the source of truth. Phase 0 (scaffold) is done.
-- `frontend/index.html`: the whole UI (HTML + CSS + JS, three.js r128 from cdnjs, Inter from Google Fonts). Its inline demo arrays (`AL`, `RE`, `HI`, `BI`, `EV`, `SRC`) are the fallback when no API answers. `boot()` at the end loads `/api/v1/bootstrap` and replaces them in place. `setMode()` loads `?mode=live` on first switch to Connected mode and swaps the arrays; demo and live are never mixed. The globe and terrain rebuild markers from the current arrays on each render.
+- `frontend/`: the UI, no build step. `index.html` is the shell (markup, three.js r128 from cdnjs, Inter from Google Fonts); `css/app.css` holds the styles; `js/*.js` are classic `<script>` files loaded in order and sharing one global scope (`data/demo.js`, `data/world.js`, `map.js`, `story.js`, `nav.js`, `roadmap.js`, `globe.js`, `core.js`, `views.js`, `live.js`). Order matters: a file may only use, at load time, names defined in files above it. The demo arrays in `js/data/demo.js` (`AL`, `RE`, `HI`, `BI`, `EV`, `SRC`) are the fallback when no API answers. `boot()` at the end loads `/api/v1/bootstrap` and replaces them in place. `setMode()` loads `?mode=live` on first switch to Connected mode and swaps the arrays; demo and live are never mixed. The globe and terrain rebuild markers from the current arrays on each render.
 - `backend/`: Python 3.12, FastAPI, SQLAlchemy 2 + Alembic on SQLite (WAL), APScheduler worker. `uv` manages deps.
   - `app/models.py` tables, `app/ui_shape.py` maps rows to the UI's short keys, `app/api/routes.py` endpoints.
   - `app/sources/` one adapter per provider (implements `SourceAdapter`, registered in `ADAPTERS`). `app/jobs/scheduler.py` runs them and logs each run in `source_run`.
-  - `app/seed/demo_data.json` is generated from the page by `node scripts/export-demo-data.mjs`. Re-run it after changing demo data in the page; CI checks they match.
+  - `app/seed/demo_data.json` is generated from `frontend/js/data/demo.js` by `node scripts/export-demo-data.mjs`. Re-run it after changing demo data; CI checks they match.
 - Schema changes: edit `models.py`, then `cd backend && uv run alembic revision --autogenerate -m "..."`, review the file, commit it.
 - Docker: `docker/Dockerfile` (one image), `compose.yaml` (`api`, `worker`, `caddy` with `--profile prod`).
 - Follow the plan's phase order. Update `docs/ARCHITECTURE.md` in the same PR when a design decision changes.
@@ -28,6 +28,6 @@
 - Tests must not call real source APIs: mock them with `httpx.MockTransport` (see `tests/test_firms.py`).
 - Never log or store request URLs that contain a key. Redact secrets from errors (`app.jobs.scheduler.redact`).
 - No personal data (emails, phone numbers, observer names) in the repo or test fixtures. Don't store observer names from sources.
-- Don't refactor `frontend/index.html` ad hoc. Propose a split into `src/` first (tracked as an issue).
+- Don't refactor the frontend ad hoc. The split plan lives on issue #3; larger restructuring (ES modules, a framework) needs its own proposal first.
 - One change per PR. Branches: `feat/`, `fix/`, `docs/`.
 - When running as the GitHub agent: open a PR, never push to `main`, never merge. Keep the PR scoped to the issue.

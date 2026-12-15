@@ -25,7 +25,7 @@ Demo mode stays available and clearly labelled.
 | Scheduled ingest | APScheduler in a separate `worker` process | No Redis/Celery needed for v1. |
 | Imagery | `sentinelhub` (Copernicus Data Space), `pystac-client` | Rendered thumbnails/NDVI via Process API; scene search via STAC. |
 | Image cache | PNG/COG files on a Docker volume, path stored in DB | Never put image blobs in SQLite. |
-| Frontend | Existing `index.html`, served by FastAPI; inline arrays replaced by `fetch('/api/...')` | No rewrite. Split into ES modules later (issue #3). |
+| Frontend | Existing UI, served by FastAPI; inline arrays replaced by `fetch('/api/...')` | No rewrite. Split into ordered classic scripts, no build step (issue #3). |
 | Config | `pydantic-settings`, `.env` (git-ignored), `.env.example` committed | All keys server-side only. |
 | Quality | `pytest`, `ruff`, `mypy` (optional), `respx` to mock source APIs | Tests never hit real APIs. |
 | Packaging | `uv` + `pyproject.toml` | Fast, reproducible installs in Docker. |
@@ -51,14 +51,25 @@ backend/
     sources/           # SourceAdapter contract + one module per provider (phase 1+)
     jobs/scheduler.py  # APScheduler worker; logs each run in source_run
     seed/demo.py       # loads demo_data.json, flagged is_demo=true
-    seed/demo_data.json  # generated from frontend/index.html
+    seed/demo_data.json  # generated from frontend/js/data/demo.js
   alembic/             # migrations (0001 initial schema)
   tests/
   pyproject.toml, uv.lock
 frontend/
-  index.html           # the UI; loads /api/v1/bootstrap, falls back to inline demo data
+  index.html           # shell: markup, <link> and ordered <script src> tags
+  css/app.css          # all styles
+  js/data/demo.js      # inline demo data (R, ST, ECO, AL, RE, HI, BI, EV, ALL, SRC)
+  js/data/world.js     # WORLD map outline path (large, never edited)
+  js/map.js            # projection, region maps, legend, donut
+  js/story.js          # story chapters and scrolling map
+  js/nav.js            # icons, nav groups, page titles, labels, setup()
+  js/roadmap.js        # roadmap view
+  js/globe.js          # 3D globe and terrain
+  js/core.js           # tab/mode/filter state and helpers
+  js/views.js          # filters, tables, views[], render(), record panel
+  js/live.js           # mode toggle, API bootstrap, demo/live switching, boot()
 scripts/
-  export-demo-data.mjs # regenerates demo_data.json from the page
+  export-demo-data.mjs # regenerates demo_data.json from frontend/js/data/demo.js
 docker/
   Dockerfile           # one image for api and worker
   Caddyfile
@@ -171,6 +182,7 @@ For example summarising an alert's evidence or triaging new alerts. Built on the
 |---|---|---|
 | Hosting (POC) | Docker Compose on one small EU VPS. Fly.io as fallback. Pages stays for the static demo. | 2026-12-15 |
 | AI agents | Yes. Start with Claude Code in GitHub Actions for code and site work. In-product agents later. | 2026-12-15 |
+| Frontend split (#3) | No build step. Classic `<script>` files in a fixed order sharing one global scope (PR A); Prettier as a dev-only formatter with a CI check (PR B). ES modules or a framework only via a separate proposal. | 2026-12-15 |
 | Commercial use | Yes, eventually. Only commercially licensed data. IUCN and Earth Engine excluded, GBIF NC records filtered. | 2026-12-15 |
 
 ## Still open
