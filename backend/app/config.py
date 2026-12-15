@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     frontend_dir: Path = REPO_DIR / "frontend"
     seed_demo: bool = True
     log_level: str = "INFO"
+    # Bearer token for /api/v1/admin/*. Empty disables the admin endpoints. Never sent to the browser.
+    admin_token: str = ""
     # Data-source credentials arrive in later phases. They stay server-side only.
     firms_map_key: str = ""
     gfw_api_key: str = ""

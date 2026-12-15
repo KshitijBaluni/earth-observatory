@@ -77,7 +77,16 @@ def _recent(session: Session, model: type, days: int, limit: int) -> list[dict[s
     return [to_ui(r) for r in session.scalars(q)]
 
 
-def _sources(session: Session) -> list[dict[str, Any]]:
+def _utc(value: datetime | None) -> str | None:
+    """ISO timestamp marked as UTC (SQLite returns naive datetimes)."""
+    if value is None:
+        return None
+    return (value if value.tzinfo else value.replace(tzinfo=UTC)).isoformat()
+
+
+def _sources(session: Session, request: Request) -> list[dict[str, Any]]:
+    settings = request.app.state.settings
+    adapters = {a.name: a for a in request.app.state.adapters}
     last_run = {
         r.source: r
         for r in session.scalars(
@@ -89,6 +98,7 @@ def _sources(session: Session) -> list[dict[str, Any]]:
     out = []
     for s in session.scalars(select(DataSource).order_by(DataSource.position)):
         run = last_run.get(s.name)
+        adapter = adapters.get(s.name)
         out.append(
             {
                 "name": s.name,
@@ -96,11 +106,14 @@ def _sources(session: Session) -> list[dict[str, Any]]:
                 "provides": s.provides,
                 "terms": s.terms,
                 "state": s.state,
+                # None: no adapter yet. False: adapter exists but its credentials are missing.
+                "configured": adapter.enabled(settings) if adapter else None,
+                "interval_minutes": adapter.interval_minutes if adapter else None,
                 "last_run": None
                 if run is None
                 else {
-                    "started_at": run.started_at.isoformat(),
-                    "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+                    "started_at": _utc(run.started_at),
+                    "finished_at": _utc(run.finished_at),
                     "rows_added": run.rows_added,
                     "error": run.error,
                 },
@@ -116,7 +129,7 @@ def health(session: SessionDep) -> dict[str, str]:
 
 
 @router.get("/api/v1/bootstrap")
-def bootstrap(session: SessionDep, mode: Mode = "demo") -> dict[str, Any]:
+def bootstrap(request: Request, session: SessionDep, mode: Mode = "demo") -> dict[str, Any]:
     """Everything the current single-page UI needs in one request.
 
     Live alerts and species records are limited to a recent window (newest first, capped).
@@ -148,13 +161,13 @@ def bootstrap(session: SessionDep, mode: Mode = "demo") -> dict[str, Any]:
         if mode == "live"
         else _rows(session, Occurrence, mode),
         "evidence": _rows(session, Evidence, mode),
-        "sources": _sources(session),
+        "sources": _sources(session, request),
     }
 
 
 @router.get("/api/v1/sources")
-def sources(session: SessionDep) -> list[dict[str, Any]]:
-    return _sources(session)
+def sources(request: Request, session: SessionDep) -> list[dict[str, Any]]:
+    return _sources(session, request)
 
 
 @router.get("/api/v1/{collection}")
