@@ -1,0 +1,34 @@
+# Local:      docker compose up --build        -> http://localhost:8000
+# Production: docker compose --profile prod up -d --build   (adds Caddy for HTTPS; set DOMAIN in .env)
+services:
+  api:
+    build: { context: ., dockerfile: docker/Dockerfile }
+    image: earth-observatory:local
+    env_file: { path: .env, required: false }
+    volumes: [eo-data:/data]
+    ports: ["8000:8000"]
+    restart: unless-stopped
+
+  worker:
+    image: earth-observatory:local
+    command: ["python", "-m", "app.jobs.scheduler"]
+    env_file: { path: .env, required: false }
+    volumes: [eo-data:/data]
+    depends_on:
+      api: { condition: service_healthy }  # api runs migrations and seeds first
+    restart: unless-stopped
+
+  caddy:
+    profiles: [prod]
+    image: caddy:2.10-alpine
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN:-localhost}" }
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  eo-data:
+  caddy-data:
