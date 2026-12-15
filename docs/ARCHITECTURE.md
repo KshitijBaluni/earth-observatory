@@ -1,6 +1,6 @@
 # Architecture plan (v1)
 
-Status: proposal, decisions agreed (see Decisions). Nothing here is built yet. Phase: proof of concept.
+Status: decisions agreed (see Decisions). Phase 0 (scaffold) built; phases 1–5 scheduled as GitHub milestones. Phase: proof of concept.
 
 ## Goal
 
@@ -37,26 +37,30 @@ SQLite limit: one writer and one host. Fine for this scale. Move to Postgres + P
 
 ## Layout
 
+As built in phase 0. Files grow into packages (`models/`, `services/`) when they get big.
+
 ```
 backend/
   app/
-    main.py            # FastAPI app, mounts /api and static frontend
-    config.py          # settings from env
-    db.py              # engine, session, WAL pragma
-    models/            # SQLAlchemy tables
-    schemas/           # Pydantic response models
-    api/routes/        # alerts, restoration, human, biodiversity, evidence, sources, imagery, health
-    sources/           # one adapter per provider: firms.py, gfw.py, cdse.py, gbif.py, pdok.py
-    services/          # ingest, dedupe, scoring, imagery rendering
-    jobs/scheduler.py  # APScheduler entrypoint (worker)
-    seed/demo.py       # loads today's demo records, flagged is_demo=true
-  alembic/
+    main.py            # FastAPI app factory; runs migrations, seeds demo data, mounts frontend at /
+    config.py          # settings from env / .env
+    db.py              # engine (SQLite WAL), sessions, alembic upgrade
+    models.py          # SQLAlchemy tables
+    ui_shape.py        # row <-> the UI's short-key record shape
+    api/routes.py      # health, bootstrap, collections, sources
+    sources/           # SourceAdapter contract + one module per provider (phase 1+)
+    jobs/scheduler.py  # APScheduler worker; logs each run in source_run
+    seed/demo.py       # loads demo_data.json, flagged is_demo=true
+    seed/demo_data.json  # generated from frontend/index.html
+  alembic/             # migrations (0001 initial schema)
   tests/
-  pyproject.toml
+  pyproject.toml, uv.lock
 frontend/
-  index.html           # moved from repo root
+  index.html           # the UI; loads /api/v1/bootstrap, falls back to inline demo data
+scripts/
+  export-demo-data.mjs # regenerates demo_data.json from the page
 docker/
-  Dockerfile
+  Dockerfile           # one image for api and worker
   Caddyfile
 compose.yaml
 .env.example
@@ -79,12 +83,13 @@ Every row keeps `source`, `external_id`, `fetched_at`, `licence`, `is_demo`. `(s
 
 ```
 GET  /api/health
-GET  /api/alerts?region=&category=&since=&bbox=&mode=demo|live
-GET  /api/alerts/{id}
-GET  /api/restoration   /api/human-activity   /api/biodiversity   /api/evidence
-GET  /api/sources                 # status, last run, licence
-GET  /api/imagery/{alert_id}      # cached thumbnail, renders on first request
-POST /api/admin/ingest/{source}   # token-protected manual trigger
+GET  /api/v1/bootstrap?mode=demo|live          # everything the current UI needs, one request   (phase 0)
+GET  /api/v1/{alerts|restoration|human-activity|biodiversity|evidence}?mode=&region=&limit=&offset=   (phase 0)
+GET  /api/v1/{collection}/{id}                                                                         (phase 0)
+GET  /api/v1/sources                            # status, last run                               (phase 0)
+GET  /api/v1/alerts?category=&since=&bbox=      # extra filters                                   (phase 1)
+GET  /api/v1/imagery/{alert_id}                 # cached thumbnail, renders on first request      (phase 2)
+POST /api/v1/admin/ingest/{source}              # token-protected manual trigger                  (phase 1)
 ```
 
 `mode=demo` returns seeded rows only. `mode=live` returns ingested rows only. The UI's existing toggle drives it.
@@ -132,7 +137,7 @@ docker compose up -d --build
 
 ## Phases
 
-0. **Scaffold**: FastAPI, SQLite, Alembic, Docker Compose, demo seed from today's arrays, UI reads from `/api`. Demo looks identical.
+0. ✅ **Scaffold**: FastAPI, SQLite, Alembic, Docker Compose, demo seed from today's arrays, UI reads from `/api`. Demo looks identical. The page falls back to its inline data without a backend, so GitHub Pages keeps working.
 1. **First live data**: FIRMS + GBIF adapters, worker schedule, Data sources view shows real run status.
 2. **Forest + imagery**: GFW alerts. Copernicus thumbnails for each alert (before/after true colour + NDVI).
 3. **Context layers**: PDOK, Mangrove Watch, restoration NDVI time series.

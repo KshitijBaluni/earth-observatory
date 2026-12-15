@@ -2,7 +2,7 @@
 
 1. Branch from `main`: `feat/<thing>`, `fix/<thing>`, `docs/<thing>`.
 2. One change per PR. PRs go into `main`.
-3. Test: serve locally (`python3 -m http.server 8000`), check desktop and mobile width (≤ 800px), light and dark theme. Once the backend exists, also run `pytest` and `ruff`.
+3. Test: run the app (`cd backend && uv run uvicorn app.main:app --reload`), check desktop and mobile width (≤ 800px), light and dark theme. Run `uv run pytest`, `uv run ruff check .` and `uv run ruff format --check .` in `backend/`. CI runs the same checks plus a Docker build.
 4. Keep demo-data labels intact. No API keys or personal data in commits.
 5. Design changes: follow [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). If you change a decision, update that file in the same PR.
 6. New data sources: confirm the licence allows commercial use and note it in the PR. No scraping.

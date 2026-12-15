@@ -4,27 +4,47 @@ Environmental intelligence web app: nature and ecosystem alerts, restoration tra
 
 **Status: proof of concept. Demo data only, not live observations.** Every record is simulated.
 
-Today the app is one static file (`index.html`). The planned next version adds a Python backend that pulls real Earth-observation data: see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Phase 0 is in place: a FastAPI + SQLite backend serves the UI and its demo records. Real Earth-observation sources come next: see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ![Screenshot](docs/screenshot.png) <!-- TODO: add real screenshot -->
 
 ## Run locally
 
-Single static file, no build step.
+With Docker (API + worker):
 
 ```bash
-python3 -m http.server 8000
+docker compose up --build
 ```
 
-Open http://localhost:8000. Needs internet for three.js (cdnjs) and Inter (Google Fonts).
+Without Docker (needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+cd backend && uv run uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000. API docs at http://localhost:8000/docs. The database is created and seeded with demo data on first start.
+
+Frontend only (no backend, uses the page's built-in demo data):
+
+```bash
+cd frontend && python3 -m http.server 8000
+```
+
+The page needs internet for three.js (cdnjs) and Inter (Google Fonts).
+
+## Tests
+
+```bash
+cd backend && uv run pytest && uv run ruff check .
+```
 
 ## Live demo
 
 https://kshitijbaluni.github.io/earth-observatory/ (redeploys on every push to `main`).
 
-## Planned stack
+## Stack
 
-FastAPI + SQLite (SQLAlchemy, Alembic), a scheduled ingest worker, Docker Compose on a small EU server. The current UI is kept and reads from the API. Details, data model and API: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+FastAPI + SQLite (SQLAlchemy, Alembic), a scheduled ingest worker (APScheduler), Docker Compose (`api`, `worker`, optional `caddy` for HTTPS). The UI in `frontend/index.html` reads from the API and falls back to its built-in demo data when no backend is present (GitHub Pages). Details, data model and API: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Contribute
 
@@ -32,7 +52,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Us
 
 ## Roadmap
 
-0. Scaffold: FastAPI, SQLite, Docker Compose. The UI reads from `/api`. Demo looks identical.
+0. ✅ Scaffold: FastAPI, SQLite, Docker Compose. The UI reads from `/api`. Demo looks identical.
 1. First live data: NASA FIRMS fires, GBIF species records.
 2. Global Forest Watch alerts and Copernicus Sentinel imagery per alert.
 3. Context layers: PDOK, Global Mangrove Watch, restoration vegetation trends.
