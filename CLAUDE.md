@@ -1,18 +1,20 @@
 # Earth Observatory: notes for Claude Code
 
 ## Architecture
-Current state (until phase 0 lands):
-- One self-contained file: `index.html` (HTML + CSS + JS). No build, no backend, no package manager.
-- External: three.js r128 (cdnjs), Inter (Google Fonts). Nothing else.
-- All data is simulated demo data generated inline (`AL`, `RE`, `HI`, `BI`, `EV`, `SRC` arrays).
+`docs/ARCHITECTURE.md` is the source of truth. Phase 0 (scaffold) is done.
+- `frontend/index.html`: the whole UI (HTML + CSS + JS, three.js r128 from cdnjs, Inter from Google Fonts). Its inline demo arrays (`AL`, `RE`, `HI`, `BI`, `EV`, `SRC`) are the fallback when no API answers. `boot()` at the end loads `/api/v1/bootstrap` and replaces them in place.
+- `backend/`: Python 3.12, FastAPI, SQLAlchemy 2 + Alembic on SQLite (WAL), APScheduler worker. `uv` manages deps.
+  - `app/models.py` tables, `app/ui_shape.py` maps rows to the UI's short keys, `app/api/routes.py` endpoints.
+  - `app/sources/` one adapter per provider (implements `SourceAdapter`, registered in `ADAPTERS`). `app/jobs/scheduler.py` runs them and logs each run in `source_run`.
+  - `app/seed/demo_data.json` is generated from the page by `node scripts/export-demo-data.mjs`. Re-run it after changing demo data in the page; CI checks they match.
+- Schema changes: edit `models.py`, then `cd backend && uv run alembic revision --autogenerate -m "..."`, review the file, commit it.
+- Docker: `docker/Dockerfile` (one image), `compose.yaml` (`api`, `worker`, `caddy` with `--profile prod`).
+- Follow the plan's phase order. Update `docs/ARCHITECTURE.md` in the same PR when a design decision changes.
 
-Planned (see `docs/ARCHITECTURE.md`, the source of truth):
-- Python 3.12, FastAPI, SQLite via SQLAlchemy 2 + Alembic, APScheduler worker, Docker Compose (`api`, `worker`, `caddy`).
-- One adapter per data source in `backend/app/sources/`. Frontend moves to `frontend/index.html` and reads `/api`.
-- Follow the plan's layout, data model and phase order. Update `docs/ARCHITECTURE.md` in the same PR when a design decision changes.
-
-## Run
-`python3 -m http.server 8000` → http://localhost:8000
+## Run and test
+- `cd backend && uv run uvicorn app.main:app --reload` → http://localhost:8000 (API docs at `/docs`)
+- `docker compose up --build` for the full stack
+- `cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .` before every PR
 
 ## Rules
 - Keep demo-data labelling visible (banner, mode toggle, "Demo"/"Illustrative" source fields).
@@ -23,6 +25,6 @@ Planned (see `docs/ARCHITECTURE.md`, the source of truth):
 - Official APIs only. No scraping.
 - Tests must not call real source APIs: mock them (`respx`).
 - No personal data (emails, phone numbers) in the repo.
-- Don't refactor `index.html` ad hoc. Propose a split into `src/` first (tracked as an issue).
+- Don't refactor `frontend/index.html` ad hoc. Propose a split into `src/` first (tracked as an issue).
 - One change per PR. Branches: `feat/`, `fix/`, `docs/`.
 - When running as the GitHub agent: open a PR, never push to `main`, never merge. Keep the PR scoped to the issue.
