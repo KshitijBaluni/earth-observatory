@@ -14,6 +14,7 @@
 ## Run and test
 - `cd backend && uv run uvicorn app.main:app --reload` → http://localhost:8000 (API docs at `/docs`)
 - `docker compose up --build` for the full stack
+- `cd backend && uv run python -m app.jobs.run_once "NASA FIRMS"` runs one source now (needs its key in `.env`)
 - `cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .` before every PR
 
 ## Rules
@@ -23,7 +24,8 @@
 - Never add API keys or tokens client-side. Keys live in server-side `.env` only; `.env.example` lists names, never values.
 - Commercial use is intended. Only ingest data whose licence allows it (CC0, CC BY, public domain, Copernicus/NASA open terms). Never CC BY-NC, IUCN Red List or Google Earth Engine. Store `licence` and attribution on every row.
 - Official APIs only. No scraping.
-- Tests must not call real source APIs: mock them (`respx`).
+- Tests must not call real source APIs: mock them with `httpx.MockTransport` (see `tests/test_firms.py`).
+- Never log or store request URLs that contain a key. Redact secrets from errors (`app.jobs.scheduler.redact`).
 - No personal data (emails, phone numbers) in the repo.
 - Don't refactor `frontend/index.html` ad hoc. Propose a split into `src/` first (tracked as an issue).
 - One change per PR. Branches: `feat/`, `fix/`, `docs/`.
