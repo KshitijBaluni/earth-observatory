@@ -99,3 +99,38 @@ def test_http_error_recorded_redacted(factory, keyed):
 
     run = run_adapter(FirmsAdapter(mock_client(boom)), factory, keyed)
     assert run.error and KEY not in run.error and run.finished_at
+
+
+def test_live_bootstrap_only_carries_recent_alerts(factory, settings):
+    from datetime import UTC, datetime, timedelta
+
+    from fastapi.testclient import TestClient
+
+    from app.api.routes import LIVE_WINDOW_DAYS
+    from app.main import create_app
+
+    today = datetime.now(UTC).date()
+    with factory() as s:
+        for i, age in enumerate([0, 1, LIVE_WINDOW_DAYS + 3]):
+            s.add(
+                Alert(
+                    id=f"T-{i}",
+                    external_id=f"t{i}",
+                    source="test",
+                    licence="x",
+                    attribution="x",
+                    category="Fire event",
+                    type="t",
+                    status="Detected",
+                    observed_on=today - timedelta(days=age),
+                    is_demo=False,
+                    fetched_at=datetime.now(UTC),
+                )
+            )
+        s.commit()
+    with TestClient(create_app(settings)) as c:
+        body = c.get("/api/v1/bootstrap?mode=live").json()
+        everything = c.get("/api/v1/alerts?mode=live").json()
+    assert [a["id"] for a in body["alerts"]] == ["T-0", "T-1"]  # newest first, old one left out
+    assert body["live_window"]["days"] == LIVE_WINDOW_DAYS
+    assert len(everything) == 3
