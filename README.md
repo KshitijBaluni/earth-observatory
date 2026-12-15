@@ -2,11 +2,22 @@
 
 Environmental intelligence web app: nature and ecosystem alerts, restoration tracking, human-activity overlays, biodiversity records, an evidence log and a 3D globe demo.
 
-**Status: proof of concept. Demo data only, not live observations.** Every record is simulated.
+**Status: proof of concept.** Demo mode shows simulated records. With the backend running, Connected mode shows live NASA FIRMS fire detections and GBIF species records: indicators, not verified findings.
 
-Phase 0 is in place: a FastAPI + SQLite backend serves the UI and its demo records. Real Earth-observation sources come next: see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Live demo (static, demo data only): https://kshitijbaluni.github.io/earth-observatory/
 
-![Screenshot](docs/screenshot.png) <!-- TODO: add real screenshot -->
+Phases 0 and most of 1 are built: FastAPI + SQLite backend, two live sources, source status. Next steps: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+![Global overview in demo mode](docs/screenshot.png)
+
+![3D globe, zooming into the Amazon terrain (demo data)](docs/demo.gif)
+
+<details><summary>Connected mode: live NASA FIRMS fire detections (local backend)</summary>
+
+![Earth Monitor in Connected mode with live NASA FIRMS detections](docs/screenshot-live.png)
+
+Data: NASA FIRMS (LANCE / EOSDIS) VIIRS 375 m active fire product; GBIF.org occurrence data. Detections are thermal anomalies, not proof of wildfire or illegal burning.
+</details>
 
 ## Run locally
 
