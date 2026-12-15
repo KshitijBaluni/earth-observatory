@@ -30,7 +30,7 @@ Demo mode stays available and clearly labelled.
 | Quality | `pytest`, `ruff`, `mypy` (optional), `respx` to mock source APIs | Tests never hit real APIs. |
 | Packaging | `uv` + `pyproject.toml` | Fast, reproducible installs in Docker. |
 | Deploy | Docker Compose: `api`, `worker`, `caddy` (HTTPS) on one small VM | Running in minutes on any VM. |
-| Backups | Litestream → S3-compatible bucket | Continuous SQLite backups. |
+| Backups | Litestream 0.5 → S3-compatible bucket (compose profile `backup`) ✅ | Continuous SQLite backups, 7 days of point-in-time restore. Runbook: [BACKUPS.md](BACKUPS.md). |
 | CI/CD | GitHub Actions: lint + test, build image → GHCR, deploy | Pages keeps hosting the static demo. |
 
 SQLite limit: one writer and one host. Fine for this scale. Move to Postgres + PostGIS when there are multiple instances, heavy spatial queries, or many concurrent writers.
@@ -146,6 +146,7 @@ docker compose up -d --build
 - `api`: Uvicorn, serves `/api` and `frontend/`.
 - `worker`: same image, runs `python -m app.jobs.scheduler`.
 - `caddy`: HTTPS and reverse proxy to `api`.
+- `litestream` + `restore` (profile `backup`): `restore` runs once before `api` and restores `/data/earth.db` from the bucket only when the file is missing; `litestream` then replicates it continuously. Both run as the app's uid (10001) so restored files stay writable. Opt-in, because it needs a bucket and credentials in `.env`. Steps and restore drill: [BACKUPS.md](BACKUPS.md).
 - Volumes: `data/` (SQLite + image cache). Secrets come from `.env` on the server.
 - POC target: one small VPS in the EU (e.g. Hetzner), 2 vCPU / 4 GB. Same `compose.yaml` runs locally and on the server.
 - GitHub cannot host the API: Pages is static only and Actions runners are not servers. Pages keeps serving the static demo.
@@ -159,7 +160,7 @@ docker compose up -d --build
 1. **First live data**: FIRMS ✅ + GBIF ✅ adapters, worker schedule, Connected mode shows live records ✅ (bootstrap carries alerts from the last 7 days and species records from the last 30; 3D terrain shows one marker per grid cell when a region has more than 80), Data sources view shows real run status ✅.
 2. **Forest + imagery**: GFW alerts (blocked: licence check and network access, see #2). Copernicus thumbnails for each alert (before/after true colour + NDVI): API ✅, record panel in the UI next.
 3. **Context layers**: PDOK, Mangrove Watch, restoration NDVI time series.
-4. **Hardening**: auth for collaborators, Litestream backups, deploy pipeline, attributions page, Postgres if needed.
+4. **Hardening**: auth for collaborators, Litestream backups ✅ (profile `backup`; bucket still to choose), deploy pipeline, attributions page, Postgres if needed.
 5. **In-product AI**: evidence summaries and alert triage (separate design).
 
 ## AI agents
@@ -187,6 +188,7 @@ For example summarising an alert's evidence or triaging new alerts. Built on the
 | Topic | Decision | Date |
 |---|---|---|
 | Hosting (POC) | Docker Compose on one small EU VPS. Fly.io as fallback. Pages stays for the static demo. | 2026-12-15 |
+| Backups | Litestream as a sidecar container sharing the data volume (not inside the app image), opt-in compose profile. Auto-restore only into an empty volume; point-in-time restores are manual. Imagery cache not backed up (re-renderable). | 2026-12-16 |
 | AI agents | Yes. Start with Claude Code in GitHub Actions for code and site work. In-product agents later. | 2026-12-15 |
 | Frontend split (#3) | No build step. Classic `<script>` files in a fixed order sharing one global scope (PR A); Prettier as a dev-only formatter with a CI check (PR B). ES modules or a framework only via a separate proposal. | 2026-12-15 |
 | Imagery for demo alerts | None. Real satellite images next to simulated alerts would suggest they were observed. | 2026-12-16 |
@@ -197,3 +199,4 @@ For example summarising an alert's evidence or triaging new alerts. Built on the
 - Which VPS provider and region, and who holds the server access.
 - API key vs subscription token for the GitHub agent.
 - Budget for paid Sentinel Hub once the free quota is outgrown.
+- Which S3-compatible bucket provider holds the backups (ideally the same region as the VPS, a different provider or account from the server).

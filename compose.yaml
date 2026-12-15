@@ -1,18 +1,24 @@
 # Local:      docker compose up --build        -> http://localhost:8000
 # Production: docker compose --profile prod up -d --build   (adds Caddy for HTTPS; set DOMAIN in .env)
+# Backups:    add --profile backup (Litestream to an S3-compatible bucket; set LITESTREAM_* in .env).
+#             See docs/BACKUPS.md.
 services:
   api:
     build: { context: ., dockerfile: docker/Dockerfile }
     image: earth-observatory:local
-    env_file: { path: .env, required: false }
+    env_file: [{ path: .env, required: false }]
     volumes: [eo-data:/data]
     ports: ["8000:8000"]
+    depends_on:
+      # With --profile backup: restore the database from the bucket first if the volume is empty.
+      # Without it this dependency is skipped (required: false).
+      restore: { condition: service_completed_successfully, required: false }
     restart: unless-stopped
 
   worker:
     image: earth-observatory:local
     command: ["python", "-m", "app.jobs.scheduler"]
-    env_file: { path: .env, required: false }
+    env_file: [{ path: .env, required: false }]
     volumes: [eo-data:/data]
     depends_on:
       api: { condition: service_healthy }  # api runs migrations and seeds first
@@ -27,6 +33,33 @@ services:
       - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
     depends_on: [api]
+    restart: unless-stopped
+
+  # Profile `backup`: runs once before `api`. Restores /data/earth.db from the bucket only when the
+  # database file is missing and a backup exists; otherwise it does nothing and exits 0.
+  restore:
+    profiles: [backup]
+    image: litestream/litestream:0.5.19
+    command: ["restore", "-if-db-not-exists", "-if-replica-exists", "/data/earth.db"]
+    user: "10001"  # same uid as the app (docker/Dockerfile), so the restored file stays writable
+    env_file: [{ path: .env, required: false }]
+    volumes:
+      - eo-data:/data
+      - ./docker/litestream.yml:/etc/litestream.yml:ro
+    restart: "no"
+
+  # Profile `backup`: streams every committed change of /data/earth.db to the bucket.
+  litestream:
+    profiles: [backup]
+    image: litestream/litestream:0.5.19
+    command: ["replicate"]
+    user: "10001"
+    env_file: [{ path: .env, required: false }]
+    volumes:
+      - eo-data:/data
+      - ./docker/litestream.yml:/etc/litestream.yml:ro
+    depends_on:
+      api: { condition: service_healthy }  # api creates and migrates the database first
     restart: unless-stopped
 
 volumes:

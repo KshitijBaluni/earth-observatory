@@ -9,12 +9,13 @@
   - `app/sources/` one adapter per provider (implements `SourceAdapter`, registered in `ADAPTERS`). `app/jobs/scheduler.py` runs them and logs each run in `source_run`.
   - `app/seed/demo_data.json` is generated from `frontend/js/data/demo.js` by `node scripts/export-demo-data.mjs`. Re-run it after changing demo data; CI checks they match.
 - Schema changes: edit `models.py`, then `cd backend && uv run alembic revision --autogenerate -m "..."`, review the file, commit it.
-- Docker: `docker/Dockerfile` (one image), `compose.yaml` (`api`, `worker`, `caddy` with `--profile prod`).
+- Docker: `docker/Dockerfile` (one image), `compose.yaml` (`api`, `worker`, `caddy` with `--profile prod`, `restore` + `litestream` with `--profile backup`, config in `docker/litestream.yml`).
 - Follow the plan's phase order. Update `docs/ARCHITECTURE.md` in the same PR when a design decision changes.
 
 ## Run and test
 - `cd backend && uv run uvicorn app.main:app --reload` → http://localhost:8000 (API docs at `/docs`)
-- `docker compose up --build` for the full stack
+- `docker compose up --build` for the full stack (`--profile prod` adds Caddy, `--profile backup` adds Litestream backups: `docs/BACKUPS.md`)
+- `scripts/check-backup-restore.sh` checks backup + restore end to end with Docker (file replica, no bucket); CI runs it
 - `cd backend && uv run python -m app.jobs.run_once "NASA FIRMS"` (or `"GBIF"`) runs one source now (FIRMS needs its key in `.env`)
 - Or through the running API: `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" localhost:8000/api/v1/admin/ingest/GBIF` (set `ADMIN_TOKEN` in `.env`). The token never goes to the browser, so the UI has no trigger button.
 - `cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .` before every PR
