@@ -21,7 +21,12 @@ log = logging.getLogger("worker")
 
 def redact(text: str, settings: Settings) -> str:
     """Remove any configured credential from text before it is stored or logged."""
-    for secret in (settings.firms_map_key, settings.gfw_api_key, settings.cdse_client_secret):
+    for secret in (
+        settings.firms_map_key,
+        settings.gfw_api_key,
+        settings.cdse_client_secret,
+        settings.admin_token,
+    ):
         if secret:
             text = text.replace(secret, "<redacted>")
     return text

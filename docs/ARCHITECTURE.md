@@ -86,10 +86,11 @@ GET  /api/health
 GET  /api/v1/bootstrap?mode=demo|live          # everything the current UI needs, one request   (phase 0)
 GET  /api/v1/{alerts|restoration|human-activity|biodiversity|evidence}?mode=&region=&limit=&offset=   (phase 0)
 GET  /api/v1/{collection}/{id}                                                                         (phase 0)
-GET  /api/v1/sources                            # status, last run                               (phase 0)
+GET  /api/v1/sources                            # state, configured, interval, last run (UTC)    (phase 1 ✅)
 GET  /api/v1/alerts?category=&since=&bbox=      # extra filters                                   (phase 1)
 GET  /api/v1/imagery/{alert_id}                 # cached thumbnail, renders on first request      (phase 2)
-POST /api/v1/admin/ingest/{source}              # token-protected manual trigger                  (phase 1)
+POST /api/v1/admin/ingest/{source}              # Bearer ADMIN_TOKEN; runs in background, 202;   (phase 1 ✅)
+                                                 # 409 if running or not configured; off if unset
 ```
 
 `mode=demo` returns seeded rows only. `mode=live` returns ingested rows only. The UI's existing toggle drives it.
@@ -138,7 +139,7 @@ docker compose up -d --build
 ## Phases
 
 0. ✅ **Scaffold**: FastAPI, SQLite, Alembic, Docker Compose, demo seed from today's arrays, UI reads from `/api`. Demo looks identical. The page falls back to its inline data without a backend, so GitHub Pages keeps working.
-1. **First live data**: FIRMS ✅ + GBIF ✅ adapters, worker schedule, Connected mode shows live records ✅ (bootstrap carries alerts from the last 7 days and species records from the last 30; 3D terrain shows one marker per grid cell when a region has more than 80), Data sources view shows real run status.
+1. **First live data**: FIRMS ✅ + GBIF ✅ adapters, worker schedule, Connected mode shows live records ✅ (bootstrap carries alerts from the last 7 days and species records from the last 30; 3D terrain shows one marker per grid cell when a region has more than 80), Data sources view shows real run status ✅.
 2. **Forest + imagery**: GFW alerts. Copernicus thumbnails for each alert (before/after true colour + NDVI).
 3. **Context layers**: PDOK, Mangrove Watch, restoration NDVI time series.
 4. **Hardening**: auth for collaborators, Litestream backups, deploy pipeline, attributions page, Postgres if needed.
