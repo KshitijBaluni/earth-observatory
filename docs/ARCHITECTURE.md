@@ -1,6 +1,6 @@
 # Architecture plan (v1)
 
-Status: proposal. Nothing here is built yet.
+Status: proposal, decisions agreed (see Decisions). Nothing here is built yet. Phase: proof of concept.
 
 ## Goal
 
@@ -94,14 +94,23 @@ POST /api/admin/ingest/{source}   # token-protected manual trigger
 | # | Source | What | Access | Notes |
 |---|---|---|---|---|
 | 1 | NASA FIRMS | Active fire detections | Free `MAP_KEY`. `GET /api/area/csv/{KEY}/{SOURCE}/{bbox}/{days}` | 5,000 transactions per 10 min. Each day of range costs more. Poll every 3 h per region bbox. |
-| 2 | GBIF | Species occurrences | No key for reads. `api.gbif.org/v1/occurrence/search` | Licence per record (CC0 / CC BY / CC BY-NC). Store it, filter NC if commercial. |
-| 3 | Global Forest Watch Data API | Integrated deforestation alerts, tree-cover loss | API key, `x-api-key` header. `POST /dataset/gfw_integrated_alerts/latest/query/json` with SQL + geometry | Confidence low/nominal/high maps to ours. Check per-dataset terms. |
-| 4 | Copernicus Data Space (Sentinel-1/2) | Imagery, NDVI, water indices | Free account → OAuth client (client credentials). `sentinelhub-py` with CDSE base URL `sh.dataspace.copernicus.eu` and CDSE token URL | Default sentinelhub-py URLs do not work for CDSE: set both. Monthly processing quota on the free tier. |
+| 2 | GBIF | Species occurrences | No key for reads. `api.gbif.org/v1/occurrence/search` | Licence per record. Ingest only `license=CC0_1_0` and `CC_BY_4_0`; never CC BY-NC. Store the licence and dataset key for attribution. |
+| 3 | Global Forest Watch Data API | Integrated deforestation alerts, tree-cover loss | API key, `x-api-key` header. `POST /dataset/gfw_integrated_alerts/latest/query/json` with SQL + geometry | Confidence low/nominal/high maps to ours. Integrated alerts listed as CC BY 4.0 (RADD confirmed CC BY 4.0); confirm GLAD-L/GLAD-S2 terms before launch. |
+| 4 | Copernicus Data Space (Sentinel-1/2) | Imagery, NDVI, water indices | Free account → OAuth client (client credentials). `sentinelhub-py` with CDSE base URL `sh.dataspace.copernicus.eu` and CDSE token URL | Default sentinelhub-py URLs do not work for CDSE: set both. Sentinel data is free for commercial use with credit. The free processing quota is capped; production volume moves to paid Sentinel Hub (CREODIAS). |
 | 5 | PDOK (NL) | Boundaries, land use | No key. OGC API / WFS | Mostly CC0 / CC BY. |
 | 6 | Global Mangrove Watch | Mangrove extent | Public API | Check dataset licence. |
-| later | IUCN Red List | Threat status | Token | Terms restrict commercial use: needs a decision first. |
+| excluded | IUCN Red List | Threat status | Token | Terms bar commercial use without a licence. Not used unless one is bought. Keep the `iucn_status` field empty until then. |
 | later | Landsat via Microsoft Planetary Computer STAC | Historical imagery | No key for public STAC | Alternative to USGS login. |
-| later | Google Earth Engine | Large-scale analysis | Registered cloud project | Non-commercial is free. Optional. |
+| excluded | Google Earth Engine | Large-scale analysis | Registered cloud project | Free tier is non-commercial only. Use CDSE / Planetary Computer instead. |
+
+### Commercial-use rules
+
+The product will be commercial, so every source must allow commercial use.
+
+- Ingest only data whose licence allows commercial use (CC0, CC BY, public domain, Copernicus/NASA open terms). No NC licences.
+- Store `licence` and attribution on every row. Show an attributions page in the app (e.g. "Contains modified Copernicus Sentinel data [year]", "NASA FIRMS", GBIF dataset citations, "Global Forest Watch / WRI").
+- Re-check each provider's terms before launch and on each new source. Record the check in the source's adapter docstring.
+- Scraping is not allowed (e.g. PARIVESH). Official APIs only.
 
 Rules carried over from `CLAUDE.md`: keys never reach the browser, detections are indicators not proof, demo labelling stays.
 
@@ -115,7 +124,11 @@ docker compose up -d --build
 - `worker`: same image, runs `python -m app.jobs.scheduler`.
 - `caddy`: HTTPS and reverse proxy to `api`.
 - Volumes: `data/` (SQLite + image cache). Secrets come from `.env` on the server.
-- Target: one small VM (2 vCPU / 4 GB) on any provider. Fly.io or Railway also work with a mounted volume.
+- POC target: one small VPS in the EU (e.g. Hetzner), 2 vCPU / 4 GB. Same `compose.yaml` runs locally and on the server.
+- GitHub cannot host the API: Pages is static only and Actions runners are not servers. Pages keeps serving the static demo.
+- Alternative if we'd rather not manage a server: Fly.io with a mounted volume (one machine, because SQLite).
+- Avoid free tiers without persistent disk (SQLite would be wiped on restart).
+- Deploy flow: merge to `main` → Actions builds the image → pushes to GHCR → SSH to the VPS, `docker compose pull && up -d`.
 
 ## Phases
 
@@ -123,10 +136,39 @@ docker compose up -d --build
 1. **First live data**: FIRMS + GBIF adapters, worker schedule, Data sources view shows real run status.
 2. **Forest + imagery**: GFW alerts. Copernicus thumbnails for each alert (before/after true colour + NDVI).
 3. **Context layers**: PDOK, Mangrove Watch, restoration NDVI time series.
-4. **Hardening**: auth for collaborators, Litestream backups, deploy pipeline, Postgres if needed.
+4. **Hardening**: auth for collaborators, Litestream backups, deploy pipeline, attributions page, Postgres if needed.
+5. **In-product AI**: evidence summaries and alert triage (separate design).
 
-## Open decisions
+## AI agents
 
-- Hosting provider for the API (VM vs Fly.io/Railway).
-- AI agents: none exist today. Whether to add them (e.g. summarising evidence, triaging alerts) is a separate design.
-- Commercial use: decides whether CC BY-NC records and IUCN data can be shown.
+Two separate uses. Only the first is in scope now.
+
+### 1. Agents that work on the code and site (now)
+
+Claude Code running in GitHub Actions (`anthropics/claude-code-action@v1`).
+
+- Mention `@claude` in an issue or PR to have it implement, fix or explain. It opens a branch and a PR.
+- Automatic review on every PR.
+- Optional scheduled jobs: dependency bumps, broken-link checks, source-terms re-check.
+- Reads `CLAUDE.md` for project rules, so keep that file current.
+- Auth: a repo secret, either `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`, tied to one person's subscription) or `ANTHROPIC_API_KEY` (billed per use, better once more people rely on it).
+- Guardrails: agents open PRs only. A human reviews and merges. Branch protection on `main` (require PR, no force-push). Agents never get data-source keys.
+- Setup: run `/install-github-app` in Claude Code, or add the workflow by hand.
+
+### 2. Agents inside the product (later, phase 5)
+
+For example summarising an alert's evidence or triaging new alerts. Built on the Claude API from the Python backend, server-side only. Designed separately once real data flows.
+
+## Decisions
+
+| Topic | Decision | Date |
+|---|---|---|
+| Hosting (POC) | Docker Compose on one small EU VPS. Fly.io as fallback. Pages stays for the static demo. | 2026-12-15 |
+| AI agents | Yes. Start with Claude Code in GitHub Actions for code and site work. In-product agents later. | 2026-12-15 |
+| Commercial use | Yes, eventually. Only commercially licensed data. IUCN and Earth Engine excluded, GBIF NC records filtered. | 2026-12-15 |
+
+## Still open
+
+- Which VPS provider and region, and who holds the server access.
+- API key vs subscription token for the GitHub agent.
+- Budget for paid Sentinel Hub once the free quota is outgrown.
