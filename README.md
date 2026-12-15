@@ -2,7 +2,9 @@
 
 Environmental intelligence web app: nature and ecosystem alerts, restoration tracking, human-activity overlays, biodiversity records, an evidence log and a 3D globe demo.
 
-**Status: prototype. Demo data only, not live observations.** Every record is simulated.
+**Status: proof of concept. Demo data only, not live observations.** Every record is simulated.
+
+Today the app is one static file (`index.html`). The planned next version adds a Python backend that pulls real Earth-observation data: see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ![Screenshot](docs/screenshot.png) <!-- TODO: add real screenshot -->
 
@@ -16,16 +18,32 @@ python3 -m http.server 8000
 
 Open http://localhost:8000. Needs internet for three.js (cdnjs) and Inter (Google Fonts).
 
+## Live demo
+
+https://kshitijbaluni.github.io/earth-observatory/ (redeploys on every push to `main`).
+
+## Planned stack
+
+FastAPI + SQLite (SQLAlchemy, Alembic), a scheduled ingest worker, Docker Compose on a small EU server. The current UI is kept and reads from the API. Details, data model and API: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Contribute
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md). Using Claude Code? It reads [CLAUDE.md](CLAUDE.md) first.
+Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Using Claude Code? It reads [CLAUDE.md](CLAUDE.md) first.
 
 ## Roadmap
 
-- Connect real sources: Copernicus Data Space, Global Forest Watch, NASA FIRMS, GBIF, PDOK. Full source list with licence notes is in the Data sources view of `index.html`.
-- Split `index.html` into `src/` modules.
-- Accessibility pass (WCAG 2.1 AA).
-- Vendor CDN dependencies before any serious deployment.
+0. Scaffold: FastAPI, SQLite, Docker Compose. The UI reads from `/api`. Demo looks identical.
+1. First live data: NASA FIRMS fires, GBIF species records.
+2. Global Forest Watch alerts and Copernicus Sentinel imagery per alert.
+3. Context layers: PDOK, Global Mangrove Watch, restoration vegetation trends.
+4. Hardening: collaborator login, backups, deploy pipeline, attributions page.
+5. AI features in the product (evidence summaries, alert triage).
+
+Also: split `index.html` into modules ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3)), accessibility pass ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4)), vendor CDN dependencies before any serious deployment.
+
+## Data and licensing
+
+The product is intended for commercial use, so only commercially usable data is ingested (CC0, CC BY, public domain, Copernicus and NASA open terms). Non-commercial records are filtered out and IUCN Red List and Google Earth Engine are not used. Each record keeps its licence for attribution. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#commercial-use-rules).
 
 ## Disclaimer
 
