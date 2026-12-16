@@ -159,7 +159,7 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
         .map(([t, e]) => `<button class="gchip" data-k="${t}">${e[1]}</button>`)
         .join(
           "",
-        )}</div></div>\n<div class="gtr" id="glay"><button class="gchip on" data-l="al"><i style="background:var(--am)"></i>Alerts</button><button class="gchip on" data-l="re"><i style="background:var(--gr)"></i>Restoration</button><button class="gchip on" data-l="hu"><i style="background:var(--rd)"></i>Human impact</button><button class="gchip on" data-l="bi"><i style="background:var(--bl)"></i>Biodiversity</button><button class="gchip on" data-l="cl">Clouds</button><button class="gchip on" data-l="spin">Auto-rotate</button></div>\n<div class="glbls" id="glbls">${Object.entries(
+        )}</div></div>\n<div class="gtr" id="glay"><button class="gchip on" data-l="al" aria-pressed="true"><i style="background:var(--am)"></i>Alerts</button><button class="gchip on" data-l="re" aria-pressed="true"><i style="background:var(--gr)"></i>Restoration</button><button class="gchip on" data-l="hu" aria-pressed="true"><i style="background:var(--rd)"></i>Human impact</button><button class="gchip on" data-l="bi" aria-pressed="true"><i style="background:var(--bl)"></i>Biodiversity</button><button class="gchip on" data-l="cl" aria-pressed="true">Clouds</button><button class="gchip${RM() ? "" : " on"}" data-l="spin" aria-pressed="${!RM()}">Auto-rotate</button></div>\n<div class="glbls" id="glbls">${Object.entries(
         R,
       )
         .map(([t, e]) => `<button class="glb" data-k="${t}">${e[1]}</button>`)
@@ -189,7 +189,7 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
         vy: 0,
         vp: 0,
         drag: !1,
-        spin: !0,
+        spin: !RM(),
         fly: null,
         dist: 3.6,
         distT: 3.6,
@@ -302,7 +302,7 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
       U.add(new THREE.HemisphereLight(13623541, 4866096, 0.75));
       const q = new THREE.DirectionalLight(16773336, 0.95);
       (q.position.set(-6, 9, 5), U.add(q));
-      const V = { az: 0.5, pol: 1, dist: 13.5, tx: 0, ty: 0.3, tz: 0, auto: !0 },
+      const V = { az: 0.5, pol: 1, dist: 13.5, tx: 0, ty: 0.3, tz: 0, auto: !RM() },
         N = (t) => 0.45 + 0.12 * Math.sin(7 * t + 1) + 0.05 * Math.sin(17 * t),
         X = (t) => 0.55 + 0.1 * Math.sin(6 * t) + 0.05 * Math.sin(15 * t + 1);
       function Y(a, s) {
@@ -672,7 +672,7 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
             let n,
               a = null;
             const o = /([MLZ])([^MLZ]*)/g;
-            for (; (n = o.exec(t));) {
+            for (; (n = o.exec(t)); ) {
               if ("Z" === n[1]) {
                 a && a.length && a.push(a[0]);
                 continue;
@@ -1072,7 +1072,7 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
                     (V.tx = 0),
                     (V.tz = 0),
                     (V.ty = 0.25),
-                    (V.auto = !0),
+                    (V.auto = !RM()),
                     (_.style.display = "none"),
                     (b.style.display = "none"),
                     nt(),
@@ -1089,7 +1089,7 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
       }
       function rt(t, e) {
         const n = document.querySelector(`#glay [data-l="${t}"]`);
-        n && n.classList.toggle("on", !!e);
+        n && (n.classList.toggle("on", !!e), n.setAttribute("aria-pressed", !!e));
       }
       const lt = {};
       let ct = 0,
@@ -1239,6 +1239,7 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
             a = !e.classList.contains("on");
           return (
             e.classList.toggle("on", a),
+            e.setAttribute("aria-pressed", a),
             "spin" === n
               ? ((v.spin = a), void (V.auto = a))
               : "cl" === n
@@ -1270,8 +1271,8 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
                 (_.style.display = "none"),
                 Q.classList.remove("on"),
                 (v.busy = !1),
-                (v.spin = !0),
-                rt("spin", !0));
+                (v.spin = !RM()),
+                rt("spin", v.spin));
             }, 420));
         }),
         ($("#gex").onchange = (t) => {
@@ -1319,8 +1320,8 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
           if ("globe" === v.mode) {
             if (v.fly && !v.drag) {
               const t = ((t) => {
-                  for (; t > Math.PI;) t -= 6.283185;
-                  for (; t < -Math.PI;) t += 6.283185;
+                  for (; t > Math.PI; ) t -= 6.283185;
+                  for (; t < -Math.PI; ) t += 6.283185;
                   return t;
                 })(v.fly.y - v.yaw),
                 n = v.fly.p - v.pitch,

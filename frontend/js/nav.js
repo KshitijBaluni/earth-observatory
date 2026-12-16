@@ -121,7 +121,7 @@ function navHtml() {
   ).join("");
 }
 function pageHead() {
-  if (tab === 8) return "";
+  if (tab === 8) return `<h1 class="sr">${META[8][0]}</h1>`;
   const m = META[tab];
   return `<div class="ph"><div><h1>${m[0]}</h1><p>${mode === "live" ? m[1].replace("Records are demo data.", "Records are live detections: indicators, not proof.") : m[1]}</p><div class="meta" id="cnt"></div></div>${tab <= 5 || tab === 9 ? `<button class="btn pri" id="ex">Export CSV</button>` : ""}</div>`;
 }
@@ -130,14 +130,22 @@ function setup() {
     sc2 = $("#scrim"),
     gs = $("#gs"),
     gr = $("#gr");
-  $("#menu").onclick = () => {
+  const menu = $("#menu"),
+    closeSide = () => {
+      if (!side.classList.contains("open")) return;
+      side.classList.remove("open");
+      sc2.classList.remove("on");
+      menu.setAttribute("aria-expanded", "false");
+      if (side.contains(document.activeElement)) menu.focus();
+    };
+  menu.onclick = () => {
     side.classList.add("open");
     sc2.classList.add("on");
+    menu.setAttribute("aria-expanded", "true");
+    const b = side.querySelector("nav .on") || side.querySelector("nav button");
+    if (b) b.focus();
   };
-  sc2.onclick = () => {
-    side.classList.remove("open");
-    sc2.classList.remove("on");
-  };
+  sc2.onclick = closeSide;
   $("#theme").onclick = () => {
     const d = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() === "#0e1621";
     document.documentElement.dataset.theme = d ? "light" : "dark";
@@ -173,8 +181,7 @@ function setup() {
     }
     if (e.key === "Escape") {
       gr.classList.remove("on");
-      side.classList.remove("open");
-      sc2.classList.remove("on");
+      closeSide();
     }
   });
   document.addEventListener("click", (e) => {

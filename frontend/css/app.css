@@ -5,9 +5,9 @@
   --tx: #e4ebf2;
   --mu: #8fa3b8;
   --gr: #5fbf7f;
-  --bl: #5b95c4;
+  --bl: #6fa8d6;
   --am: #d9a441;
-  --rd: #d96a5b;
+  --rd: #e8857a;
   box-sizing: border-box;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -19,9 +19,9 @@
     --ln: #d3dcd8;
     --tx: #14212b;
     --mu: #5a6b78;
-    --gr: #237a45;
+    --gr: #1d6b3b;
     --bl: #2b6490;
-    --am: #a87410;
+    --am: #865b0a;
     --rd: #b3412f;
   }
 }
@@ -104,9 +104,38 @@ nav .on {
 button:focus-visible,
 select:focus-visible,
 input:focus-visible,
-tr:focus-visible {
+tr:focus-visible,
+a:focus-visible,
+[tabindex]:not(svg *):focus-visible {
   outline: 2px solid var(--bl);
   outline-offset: 1px;
+}
+main:focus {
+  outline: none;
+}
+/* Accessibility helpers: skip link (visible on keyboard focus only) and screen-reader-only text. */
+.skip {
+  position: fixed;
+  left: 8px;
+  top: -60px;
+  z-index: 100;
+  background: var(--pn);
+  color: var(--tx);
+  border: 2px solid var(--bl);
+  border-radius: 6px;
+  padding: 8px 12px;
+}
+.skip:focus {
+  top: 8px;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 main {
   padding: 16px;
@@ -249,15 +278,21 @@ svg text {
   padding: 16px;
   overflow: auto;
   transform: translateX(100%);
-  transition: transform 0.2s;
+  visibility: hidden;
+  transition:
+    transform 0.2s,
+    visibility 0s 0.2s;
   z-index: 20;
   padding-top: calc(16px + env(safe-area-inset-top, 0px));
 }
 #dp.open {
   transform: none;
+  visibility: visible;
+  transition: transform 0.2s;
 }
 @media (prefers-reduced-motion: reduce) {
-  #dp {
+  #dp,
+  #dp.open {
     transition: none;
   }
 }
@@ -588,9 +623,9 @@ footer {
   --ln: #d3dcd8;
   --tx: #14212b;
   --mu: #5a6b78;
-  --gr: #237a45;
+  --gr: #1d6b3b;
   --bl: #2b6490;
-  --am: #a87410;
+  --am: #865b0a;
   --rd: #b3412f;
   --bd: #9db3a7;
   --land: #f7f8f3;
@@ -1066,9 +1101,15 @@ dl {
 @media (max-width: 800px) {
   .side {
     transform: translateX(-100%);
+    visibility: hidden;
+    transition:
+      transform 0.25s ease,
+      visibility 0s 0.25s;
   }
   .side.open {
     transform: none;
+    visibility: visible;
+    transition: transform 0.25s ease;
   }
   #menu {
     display: grid;
@@ -1097,7 +1138,8 @@ dl {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .side {
+  .side,
+  .side.open {
     transition: none;
   }
 }
