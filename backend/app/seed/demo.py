@@ -1,6 +1,6 @@
 """Load the illustrative demo dataset (is_demo=true).
 
-demo_data.json is generated from frontend/index.html by scripts/export-demo-data.mjs,
+demo_data.json is generated from frontend/js/data/demo.js by scripts/export-demo-data.mjs,
 so demo mode served by the API matches the static page exactly.
 Run: python -m app.seed.demo
 """
