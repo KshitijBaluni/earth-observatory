@@ -112,7 +112,7 @@ before deleting the merged branch, or GitHub closes the child.
 | Scheduled ingest | APScheduler in a separate `worker` process | No Redis/Celery needed for v1. |
 | Imagery | `sentinelhub` (Copernicus Data Space), `pystac-client` | Rendered thumbnails/NDVI via Process API; scene search via STAC. |
 | Image cache | PNG/COG files on a Docker volume, path stored in DB | Never put image blobs in SQLite. |
-| Frontend | Existing UI, served by FastAPI; inline arrays replaced by `fetch('/api/...')` | No rewrite. Split into ordered classic scripts, no build step (issue #3). |
+| Frontend | Existing UI, served by FastAPI; inline arrays replaced by `fetch('/api/...')` | No rewrite. Split into ordered classic scripts, no build step (issue #3). three.js and Inter are vendored in `frontend/vendor/` (#20): no third-party requests. |
 | Config | `pydantic-settings`, `.env` (git-ignored), `.env.example` committed | All keys server-side only. |
 | Quality | `pytest`, `ruff`, `mypy` (optional), `respx` to mock source APIs | Tests never hit real APIs. |
 | Packaging | `uv` + `pyproject.toml` | Fast, reproducible installs in Docker. |
@@ -155,6 +155,8 @@ frontend/
   js/core.js           # tab/mode/filter state and helpers
   js/views.js          # filters, tables, views[], render(), record panel
   js/live.js           # mode toggle, API bootstrap, demo/live switching, boot()
+  vendor/three/        # three.js r128 + MIT licence (served locally, #20)
+  vendor/inter/        # Inter woff2 subsets, inter.css, OFL licence (served locally, #20)
 scripts/
   export-demo-data.mjs # regenerates demo_data.json from frontend/js/data/demo.js
 package.json           # dev-only: Prettier for frontend/ (nothing ships to users)
@@ -252,7 +254,7 @@ docker compose up -d --build
 | 1 First live data | FIRMS ✅, GBIF ✅, Connected mode ✅, source status ✅, frontend split #3 ✅ | GitHub agent #11 waits on owner |
 | 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12 parts 1–2 in PRs #32, #33; #2 blocked |
 | 3 Context layers | PDOK #13, Mangrove Watch #14, restoration NDVI #15 | all blocked on owner (licence, network, data) |
-| 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 in PR #34; #4 first pass ✅; #16, #17 blocked |
+| 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20 (PR open), accessibility #4 | #18 in PR #34; #4 first pass ✅; #16, #17 blocked |
 | 5 In-product AI | evidence summaries, alert triage #21 | not started |
 
 Notes on what is built: the live bootstrap carries alerts from the last 7 days and species records from the last
@@ -288,6 +290,7 @@ For example summarising an alert's evidence or triaging new alerts. Built on the
 | Nightly agent | A Claude Code cloud scheduled task runs at 02:00–06:00 IST, one PR per run, in milestone order. It skips `needs-owner` issues, writes a `Nightly report` issue, never merges. No connectors attached. | 2026-12-15 |
 | Branch protection | `main`: PR required (0 approvals), checks backend, demo-data-in-sync, frontend-format, docker; applies to admins; no force-push or deletion. Strict up-to-date off, so stacked PRs merge without rebasing. | 2026-12-16 |
 | Accessibility | WCAG 2.1 AA. First pass merged (#35); details in `docs/ACCESSIBILITY.md`. | 2026-12-16 |
+| Third-party assets (#20) | three.js r128 and Inter are committed in `frontend/vendor/` with their licences (MIT, OFL 1.1), served by the app and by Pages. Inter keeps Google Fonts' exact files and 28 `@font-face` rules so rendering doesn't change. No CDN, so no third-party requests from the page (GDPR, outages). | 2026-12-17 |
 | Commercial use | Yes, eventually. Only commercially licensed data. IUCN and Earth Engine excluded, GBIF NC records filtered. | 2026-12-15 |
 
 ## Still open

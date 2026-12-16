@@ -46,7 +46,7 @@ Frontend only (no backend, uses the page's built-in demo data):
 cd frontend && python3 -m http.server 8000
 ```
 
-The page needs internet for three.js (cdnjs) and Inter (Google Fonts).
+three.js and the Inter font are served from `frontend/vendor/`, so the page makes no third-party requests and works offline.
 
 ## Tests
 
@@ -76,7 +76,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Us
 4. Hardening: collaborator login, backups, deploy pipeline, attributions page.
 5. AI features in the product (evidence summaries, alert triage).
 
-Also: frontend split and formatting ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), ✅), accessibility ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4), first pass ✅), vendor CDN dependencies before any serious deployment.
+Also: frontend split and formatting ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), ✅), accessibility ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4), first pass ✅), vendor CDN dependencies ([#20](https://github.com/KshitijBaluni/earth-observatory/issues/20), PR open).
 
 ## Data and licensing
 

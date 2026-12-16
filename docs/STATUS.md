@@ -29,7 +29,7 @@ gantt
 | 1 First live data | 13 | 1 | #11 GitHub agent (owner: secret) |
 | 2 Forest + imagery | 0 | 4 | #12 imagery (PRs #32, #33, #37), #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
-| 4 Hardening | 1 | 7 | #18 backups (PR #34), #4 second pass (open PR), #19 attributions (open PR), #20; #16, #17 blocked |
+| 4 Hardening | 1 | 7 | #18 backups (PR #34), #4 second pass (open PR), #19 attributions (open PR), #20 vendoring (open PR); #16, #17 blocked |
 | 5 In-product AI | 0 | 1 | #21 |
 
 ## What shipped (on `main`)
@@ -52,13 +52,18 @@ Live demo (static, demo data): https://kshitijbaluni.github.io/earth-observatory
 flowchart RL
   P34["#34 Litestream backups<br/>closes #18 · fixes compose env_file"] --> P33["#33 Sentinel-2 scene metadata<br/>#12 part 2"] --> P32["#32 Sentinel-2 thumbnails + NDVI<br/>#12 part 1 · migration 0003"] --> M[main]
   P37["#37 thumbnails in the record panel<br/>#12 part 3 · frontend only"] --> M
+  P39["#39 accessibility second pass<br/>#4"] --> P37
+  P40["#40 attributions panel<br/>#19"] --> P39
+  P41["#41 vendor three.js + Inter<br/>closes #20"] --> P40
   classDef pr fill:#fff3cd,stroke:#b7791f,color:#111
-  class P32,P33,P34,P37 pr
+  class P32,P33,P34,P37,P39,P40,P41 pr
 ```
 
 All CI green and mergeable. Merge bottom-up (#32 → #33 → #34). #34 only shares docs, `.env.example` and `ci.yml`
 with the imagery PRs; if #32 is rejected, #34 needs a rebase onto `main`. #37 is based on `main` and shares no
 files with #32–#34; it shows images once #32 and #33 are merged, so merge it after them.
+#39 → #40 → #41 are stacked on #37 (shared `index.html`, `views.js`, docs): merge in that order, retargeting
+each child to `main` before deleting the merged branch.
 
 ## Blocked on the owner
 
@@ -81,7 +86,7 @@ flowchart LR
   class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4 b
 ```
 
-Only #19 (attributions page), #20 (vendor three.js and fonts), the rest of #4 and #12 part 4 (optional worker pre-rendering) are unblocked, so
+Only the rest of #4, the rest of #19 and #12 part 4 (optional worker pre-rendering) are unblocked, so
 the nightly agent will run out of work within a night or two unless some of these are decided.
 
 ## Risks
@@ -116,7 +121,7 @@ quadrantChart
 | R6 | **Licences not confirmed** for GFW components, PDOK datasets, Mangrove Watch; CDSE terms page wasn't readable from the sandbox. Commercial use depends on it. | Medium | Very high | Owner checks the official terms and records them on each issue. | #2, #13, #14 |
 | R7 | **No backups on `main`.** SQLite on one volume; losing it loses ingest history. | Low (no server yet) | High | Merge #34 and pick a bucket before the first deploy. | #18 |
 | R8 | **Imagery spends free CDSE quota** on a public endpoint. | Medium | Medium | Daily cap `IMAGERY_DAILY_LIMIT=200`; demo alerts never render. | #32 |
-| R9 | **CDN dependencies.** three.js (cdnjs) and Inter (Google Fonts) load from third parties: outages, and Google Fonts raises GDPR questions for EU users. | Low | Medium | Vendor both. | #20 |
+| R9 | **CDN dependencies.** three.js (cdnjs) and Inter (Google Fonts) load from third parties: outages, and Google Fonts raises GDPR questions for EU users. | Low | Medium | Vendored in `frontend/vendor/`; resolved once the #20 PR merges. | #20 |
 | R10 | **Agent work queue empty.** 7 issues wait on the owner. | High | Low | Decide the blockers above. | `needs-owner` |
 
 ## Known issues
