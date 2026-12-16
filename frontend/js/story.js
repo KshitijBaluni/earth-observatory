@@ -61,7 +61,7 @@ function storyView() {
     .join(
       "",
     )}</div><div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-go="1">Explore alerts</button><button class="btn" data-go="5">Open evidence registry</button></div></section>`;
-  return `<div class="story"><div class="stk"><svg id="sm" class="map" viewBox="${WV.join(" ")}" role="img" aria-label="Story map"><path id="sw" class="land" d="${WORLD}"/>${Object.keys(
+  return `<div class="story"><div class="stk"><svg id="sm" class="map" viewBox="${WV.join(" ")}" role="group" aria-label="Story map"><path id="sw" class="land" d="${WORLD}"/>${Object.keys(
     REGD,
   )
     .map((k) => `<path class="land reg" data-k="${k}" d="${REGD[k]}"/>`)

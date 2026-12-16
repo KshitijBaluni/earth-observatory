@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="css/app.css" />
   </head>
   <body>
+    <a class="skip" href="#app">Skip to content</a>
     <aside class="side" id="side">
       <div class="brand">
         <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
@@ -31,16 +32,17 @@
       <nav id="nav" aria-label="Main"></nav>
       <div class="sfoot">
         <div class="tg" role="group" aria-label="Data mode">
-          <button id="m-demo" class="on">Demo data</button><button id="m-live">Connected data</button>
+          <button id="m-demo" class="on" aria-pressed="true">Demo data</button
+          ><button id="m-live" aria-pressed="false">Connected data</button>
         </div>
         <p>Demo mode shows simulated records. They are not live observations or verified findings.</p>
       </div>
     </aside>
     <div class="scrim" id="scrim"></div>
     <div class="col">
-      <div class="top">
-        <button class="ib" id="menu" aria-label="Open menu">
-          <svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" /></svg>
+      <div class="top" role="banner">
+        <button class="ib" id="menu" aria-label="Open menu" aria-controls="side" aria-expanded="false">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" /></svg>
         </button>
         <div class="crumb" id="crumb"></div>
         <div class="gs">
@@ -57,16 +59,16 @@
         </div>
         <span class="pill" id="pill"></span
         ><button class="ib" id="theme" aria-label="Toggle light or dark theme">
-          <svg viewBox="0 0 16 16">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
             <circle cx="8" cy="8" r="5.5" />
             <path d="M8 2.5v11" />
             <path d="M8 2.5a5.5 5.5 0 010 11z" fill="currentColor" />
           </svg>
         </button>
       </div>
-      <main id="app"></main>
+      <main id="app" tabindex="-1"></main>
     </div>
-    <aside id="dp" aria-label="Details"></aside>
+    <aside id="dp" aria-label="Record details"></aside>
     <footer>
       Earth Observatory is an environmental intelligence and research platform. Its automated observations are
       indicators requiring appropriate interpretation and, where necessary, field verification. The platform

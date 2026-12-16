@@ -116,7 +116,7 @@ function mapSvg(items, k) {
       })
       .join("");
   if (k) ex = extras(k);
-  return `<svg class="map" viewBox="${vb.join(" ")}" role="img" aria-label="Map of illustrative observation points"><path class="grat" d="${g}"/><path class="land" d="${k ? REGD[k] : WORLD}"/>${ex}${marks(items, k ? z * 1.7 : z)}</svg>${lg()}`;
+  return `<svg class="map" viewBox="${vb.join(" ")}" role="group" aria-label="Map of observation points"><path class="grat" d="${g}"/><path class="land" d="${k ? REGD[k] : WORLD}"/>${ex}${marks(items, k ? z * 1.7 : z)}</svg>${lg()}`;
 }
 function donutBlock(e) {
   const t = e.length || 1,

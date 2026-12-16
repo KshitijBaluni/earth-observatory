@@ -95,6 +95,8 @@ async function setMode(m) {
   mode = m;
   $("#m-demo").className = m === "demo" ? "on" : "";
   $("#m-live").className = m === "live" ? "on" : "";
+  $("#m-demo").setAttribute("aria-pressed", m === "demo");
+  $("#m-live").setAttribute("aria-pressed", m === "live");
   if (m === "live" && API.ok && !LIVE.d) {
     $("#pill").textContent = "Connected · loading…";
     const d = await getJSON("api/v1/bootstrap?mode=live", 15000);

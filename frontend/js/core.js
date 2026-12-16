@@ -37,6 +37,8 @@ const inVB = (t, k) => {
     o = (e[1] - r[1]) / r[3];
   return n >= 0 && n <= 1 && o >= 0 && o <= 1;
 };
+/* Users who ask for reduced motion get no auto-rotation on the globe (they can still turn it on). */
+const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
     String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
