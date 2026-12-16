@@ -35,6 +35,16 @@ jobs:
       - name: Seed file matches frontend/js/data/demo.js
         run: git diff --exit-code backend/app/seed/demo_data.json
 
+  frontend-format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm run format:check
+
   docker:
     runs-on: ubuntu-latest
     steps:

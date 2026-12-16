@@ -1,23 +1,86 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Earth Observatory</title><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/app.css">
-</head><body>
-<aside class="side" id="side"><div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="var(--gr)" stroke-width="2"/><path d="M3.5 17c5-2 7 3 12 1s6-6 13-4" fill="none" stroke="var(--bl)" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="11" r="2.2" fill="var(--am)"/></svg><div><b>Earth Observatory</b><small>Nature intelligence platform</small></div></div>
-<nav id="nav" aria-label="Main"></nav>
-<div class="sfoot"><div class="tg" role="group" aria-label="Data mode"><button id="m-demo" class="on">Demo data</button><button id="m-live">Connected data</button></div><p>Demo mode shows simulated records. They are not live observations or verified findings.</p></div></aside><div class="scrim" id="scrim"></div>
-<div class="col"><div class="top"><button class="ib" id="menu" aria-label="Open menu"><svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></svg></button><div class="crumb" id="crumb"></div>
-<div class="gs"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="gs" placeholder="Search all records" aria-label="Search all records" autocomplete="off"><kbd>/</kbd><div class="gr" id="gr"></div></div>
-<span class="pill" id="pill"></span><button class="ib" id="theme" aria-label="Toggle light or dark theme"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11" /><path d="M8 2.5a5.5 5.5 0 010 11z" fill="currentColor"/></svg></button></div>
-<main id="app"></main></div>
-<aside id="dp" aria-label="Details"></aside>
-<footer>Earth Observatory is an environmental intelligence and research platform. Its automated observations are indicators requiring appropriate interpretation and, where necessary, field verification. The platform does not independently establish legal violations or certify ecological restoration outcomes.</footer>
-<script src="js/data/demo.js"></script>
-<script src="js/data/world.js"></script>
-<script src="js/map.js"></script>
-<script src="js/story.js"></script>
-<script src="js/nav.js"></script>
-<script src="js/roadmap.js"></script>
-<script src="js/globe.js"></script>
-<script src="js/core.js"></script>
-<script src="js/views.js"></script>
-<script src="js/live.js"></script>
-</body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Earth Observatory</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <aside class="side" id="side">
+      <div class="brand">
+        <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+          <circle cx="16" cy="16" r="13" fill="none" stroke="var(--gr)" stroke-width="2" />
+          <path
+            d="M3.5 17c5-2 7 3 12 1s6-6 13-4"
+            fill="none"
+            stroke="var(--bl)"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+          <circle cx="21" cy="11" r="2.2" fill="var(--am)" />
+        </svg>
+        <div><b>Earth Observatory</b><small>Nature intelligence platform</small></div>
+      </div>
+      <nav id="nav" aria-label="Main"></nav>
+      <div class="sfoot">
+        <div class="tg" role="group" aria-label="Data mode">
+          <button id="m-demo" class="on">Demo data</button><button id="m-live">Connected data</button>
+        </div>
+        <p>Demo mode shows simulated records. They are not live observations or verified findings.</p>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+    <div class="col">
+      <div class="top">
+        <button class="ib" id="menu" aria-label="Open menu">
+          <svg viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12" /></svg>
+        </button>
+        <div class="crumb" id="crumb"></div>
+        <div class="gs">
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.5" />
+            <path d="M10.5 10.5L14 14" /></svg
+          ><input
+            id="gs"
+            placeholder="Search all records"
+            aria-label="Search all records"
+            autocomplete="off"
+          /><kbd>/</kbd>
+          <div class="gr" id="gr"></div>
+        </div>
+        <span class="pill" id="pill"></span
+        ><button class="ib" id="theme" aria-label="Toggle light or dark theme">
+          <svg viewBox="0 0 16 16">
+            <circle cx="8" cy="8" r="5.5" />
+            <path d="M8 2.5v11" />
+            <path d="M8 2.5a5.5 5.5 0 010 11z" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+      <main id="app"></main>
+    </div>
+    <aside id="dp" aria-label="Details"></aside>
+    <footer>
+      Earth Observatory is an environmental intelligence and research platform. Its automated observations are
+      indicators requiring appropriate interpretation and, where necessary, field verification. The platform
+      does not independently establish legal violations or certify ecological restoration outcomes.
+    </footer>
+    <script src="js/data/demo.js"></script>
+    <script src="js/data/world.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/story.js"></script>
+    <script src="js/nav.js"></script>
+    <script src="js/roadmap.js"></script>
+    <script src="js/globe.js"></script>
+    <script src="js/core.js"></script>
+    <script src="js/views.js"></script>
+    <script src="js/live.js"></script>
+  </body>
+</html>

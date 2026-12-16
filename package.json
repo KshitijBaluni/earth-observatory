@@ -1,0 +1,12 @@
+{
+  "name": "earth-observatory-frontend-tools",
+  "private": true,
+  "description": "Dev-only tooling for frontend/. Nothing here ships to users; the page has no build step.",
+  "scripts": {
+    "format": "prettier --write frontend",
+    "format:check": "prettier --check frontend"
+  },
+  "devDependencies": {
+    "prettier": "3.10.1"
+  }
+}
