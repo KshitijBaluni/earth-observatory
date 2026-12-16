@@ -1,6 +1,7 @@
 # Architecture plan (v1)
 
-Status: decisions agreed (see Decisions). Phase 0 (scaffold) built; phases 1–5 scheduled as GitHub milestones. Phase: proof of concept.
+Status: decisions agreed (see Decisions). Phases 0 and 1 built except the GitHub agent (#11); phase 2 in open PRs. Phase: proof of concept.
+Progress, open risks and issues: [STATUS.md](STATUS.md) (dated snapshot).
 
 ## Goal
 
@@ -8,10 +9,96 @@ Turn the single-file prototype into a small deployable app:
 the same UI, backed by a Python API that stores records in SQLite and pulls real data from open Earth-observation sources.
 Demo mode stays available and clearly labelled.
 
-## Today
+## System today
 
-- `index.html` only. All records are generated inline in JS (`AL` alerts, `RE` restoration, `HI` human activity, `BI` biodiversity, `EV` evidence, `SRC` source list).
-- No backend, no agents or AI, no API calls. "Connected data" mode is a UI toggle only.
+Colours: green = on `main`, amber = in an open PR, red = blocked on the owner, grey = planned.
+
+```mermaid
+flowchart LR
+  subgraph SRC[Data sources]
+    FIRMS[NASA FIRMS<br/>fires, every 3 h]:::built
+    GBIF[GBIF<br/>species, daily]:::built
+    CDSE[Copernicus Data Space<br/>Sentinel-2 imagery<br/>PR #32, #33]:::pr
+    GFW[Global Forest Watch #2]:::blocked
+    CTX[PDOK #13 · Mangrove Watch #14]:::blocked
+  end
+  subgraph SRV["Server: Docker Compose (no VPS yet, #16)"]
+    W[worker<br/>APScheduler]:::built
+    DB[(SQLite WAL<br/>+ image cache volume)]:::built
+    API[api<br/>FastAPI]:::built
+    CAD[caddy HTTPS]:::planned
+    LS[litestream<br/>PR #34]:::pr
+  end
+  S3[(S3 bucket<br/>provider not chosen)]:::blocked
+  UI[Browser UI<br/>frontend/]:::built
+  PAGES[GitHub Pages<br/>static demo]:::built
+  FIRMS & GBIF --> W
+  CDSE -. on first request .-> API
+  W -->|rows + source_run| DB
+  API <--> DB
+  LS --> S3
+  DB --- LS
+  CAD --> API
+  API -->|/api/v1/bootstrap| UI
+  PAGES -->|no API: inline demo data| UI
+  classDef built fill:#d4edda,stroke:#2e7d32,color:#111
+  classDef pr fill:#fff3cd,stroke:#b7791f,color:#111
+  classDef blocked fill:#f8d7da,stroke:#c62828,color:#111
+  classDef planned fill:#eceff1,stroke:#78909c,color:#111
+```
+
+- Data only refreshes when the worker runs. With no server yet, that means by hand on the owner's machine
+  (`app.jobs.run_once`), so Connected mode is not publicly visible.
+- GitHub Pages serves `frontend/` only. With no API it uses the inline demo arrays, so the public site is demo only.
+
+### How the page loads data
+
+```mermaid
+sequenceDiagram
+  participant B as Browser (js/live.js)
+  participant A as API
+  participant D as SQLite
+  B->>A: GET /api/v1/bootstrap?mode=demo (1.5 s timeout)
+  alt API answers
+    A->>D: is_demo = true rows
+    A-->>B: records → replace arrays in place
+  else no API (GitHub Pages)
+    B->>B: keep inline demo arrays (js/data/demo.js)
+  end
+  B->>A: first switch to Connected: ?mode=live
+  A->>D: is_demo = false, alerts 7 days, species 30 days
+  A-->>B: live records (demo and live never mixed)
+```
+
+### Frontend files (since #3)
+
+Classic `<script>` files, one global scope, loaded in this order. A file may only use names from files above it
+at load time.
+
+```mermaid
+flowchart LR
+  H[index.html] --> C[css/app.css]
+  H --> D1[data/demo.js] --> D2[data/world.js] --> M[map.js] --> ST[story.js] --> N[nav.js]
+  N --> R[roadmap.js] --> G[globe.js] --> CO[core.js] --> V[views.js] --> L["live.js<br/>boot()"]
+```
+
+### How work gets built
+
+```mermaid
+flowchart LR
+  I[Open issues<br/>milestone order] --> NA[Nightly cloud agent<br/>02–06 IST, 1 PR per run]
+  I -. needs-owner .-> O[Owner decision]
+  O -. label removed .-> I
+  NA --> PR[PR on agent/N branch<br/>stacked if files overlap]
+  PR --> CI[CI: backend, demo-data-in-sync,<br/>frontend-format, docker]
+  NA --> REP[Nightly report issue]
+  CI --> RV[Owner reviews in the morning]
+  REP --> RV
+  RV -->|merge| MAIN[main] --> PG[Pages redeploys frontend/]
+```
+
+The agent never merges or pushes to `main`. Stacked PRs: merge from the bottom; retarget each child PR to `main`
+before deleting the merged branch, or GitHub closes the child.
 
 ## Stack
 
@@ -77,6 +164,10 @@ docker/
   Caddyfile
 compose.yaml
 .env.example
+docs/
+  ARCHITECTURE.md      # this file: design, diagrams, decisions
+  STATUS.md            # dated snapshot: progress, open PRs, risks, issues
+  ACCESSIBILITY.md     # WCAG checks, fixes, open items
 ```
 
 ## Data model
@@ -101,7 +192,7 @@ GET  /api/v1/{alerts|restoration|human-activity|biodiversity|evidence}?mode=&reg
 GET  /api/v1/{collection}/{id}                                                                         (phase 0)
 GET  /api/v1/sources                            # state, configured, interval, last run (UTC)    (phase 1 ✅)
 GET  /api/v1/alerts?category=&since=&bbox=      # extra filters                                   (phase 1)
-GET  /api/v1/imagery/{alert_id}                 # cached thumbnail, renders on first request      (phase 2)
+GET  /api/v1/imagery/{alert_id}                 # cached thumbnail, renders on first request      (phase 2, PR #32)
 POST /api/v1/admin/ingest/{source}              # Bearer ADMIN_TOKEN; runs in background, 202;   (phase 1 ✅)
                                                  # 409 if running or not configured; off if unset
 ```
@@ -151,12 +242,17 @@ docker compose up -d --build
 
 ## Phases
 
-0. ✅ **Scaffold**: FastAPI, SQLite, Alembic, Docker Compose, demo seed from today's arrays, UI reads from `/api`. Demo looks identical. The page falls back to its inline data without a backend, so GitHub Pages keeps working.
-1. **First live data**: FIRMS ✅ + GBIF ✅ adapters, worker schedule, Connected mode shows live records ✅ (bootstrap carries alerts from the last 7 days and species records from the last 30; 3D terrain shows one marker per grid cell when a region has more than 80), Data sources view shows real run status ✅.
-2. **Forest + imagery**: GFW alerts. Copernicus thumbnails for each alert (before/after true colour + NDVI).
-3. **Context layers**: PDOK, Mangrove Watch, restoration NDVI time series.
-4. **Hardening**: auth for collaborators, Litestream backups, deploy pipeline, attributions page, Postgres if needed.
-5. **In-product AI**: evidence summaries and alert triage (separate design).
+| Phase | Scope | Status (2026-12-16) |
+|---|---|---|
+| 0 Scaffold | FastAPI, SQLite, Alembic, Compose, demo seed, UI reads `/api`, Pages fallback | ✅ done |
+| 1 First live data | FIRMS ✅, GBIF ✅, Connected mode ✅, source status ✅, frontend split #3 ✅ | GitHub agent #11 waits on owner |
+| 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12 parts 1–2 in PRs #32, #33; #2 blocked |
+| 3 Context layers | PDOK #13, Mangrove Watch #14, restoration NDVI #15 | all blocked on owner (licence, network, data) |
+| 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 in PR #34; #4 first pass ✅; #16, #17 blocked |
+| 5 In-product AI | evidence summaries, alert triage #21 | not started |
+
+Notes on what is built: the live bootstrap carries alerts from the last 7 days and species records from the last
+30; the 3D terrain shows one marker per grid cell when a region has more than 80.
 
 ## AI agents
 
@@ -185,10 +281,16 @@ For example summarising an alert's evidence or triaging new alerts. Built on the
 | Hosting (POC) | Docker Compose on one small EU VPS. Fly.io as fallback. Pages stays for the static demo. | 2026-12-15 |
 | AI agents | Yes. Start with Claude Code in GitHub Actions for code and site work. In-product agents later. | 2026-12-15 |
 | Frontend split (#3) | No build step. Classic `<script>` files in a fixed order sharing one global scope (PR A); Prettier as a dev-only formatter with a CI check (PR B). ES modules or a framework only via a separate proposal. | 2026-12-15 |
+| Nightly agent | A Claude Code cloud scheduled task runs at 02:00–06:00 IST, one PR per run, in milestone order. It skips `needs-owner` issues, writes a `Nightly report` issue, never merges. No connectors attached. | 2026-12-15 |
+| Accessibility | WCAG 2.1 AA. First pass merged (#35); details in `docs/ACCESSIBILITY.md`. | 2026-12-16 |
 | Commercial use | Yes, eventually. Only commercially licensed data. IUCN and Earth Engine excluded, GBIF NC records filtered. | 2026-12-15 |
 
 ## Still open
 
-- Which VPS provider and region, and who holds the server access.
-- API key vs subscription token for the GitHub agent.
+Tracked with `needs-owner` issues; summary and risks in [STATUS.md](STATUS.md).
+
+- VPS provider and region, and who holds server access (#16).
+- API key vs subscription token for the GitHub agent (#11).
+- Licences: GFW integrated-alert components (#2), PDOK datasets (#13), Mangrove Watch (#14).
+- Source of real restoration sites (#15); sign-in method (#17); backup bucket provider (#34).
 - Budget for paid Sentinel Hub once the free quota is outgrown.
