@@ -672,7 +672,7 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
             let n,
               a = null;
             const o = /([MLZ])([^MLZ]*)/g;
-            for (; (n = o.exec(t)); ) {
+            for (; (n = o.exec(t));) {
               if ("Z" === n[1]) {
                 a && a.length && a.push(a[0]);
                 continue;
@@ -1320,8 +1320,8 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
           if ("globe" === v.mode) {
             if (v.fly && !v.drag) {
               const t = ((t) => {
-                  for (; t > Math.PI; ) t -= 6.283185;
-                  for (; t < -Math.PI; ) t += 6.283185;
+                  for (; t > Math.PI;) t -= 6.283185;
+                  for (; t < -Math.PI;) t += 6.283185;
                   return t;
                 })(v.fly.y - v.yaw),
                 n = v.fly.p - v.pitch,
