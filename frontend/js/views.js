@@ -317,8 +317,9 @@ function openD(id) {
       )
       .join(
         "",
-      )}</dl>${x.kind === "restoration" ? `<h3>Vegetation index trend (demo)</h3><div class="bars" style="height:70px">${[0.6, 0.75, 0.9, 1].map((m, i) => `<div style="height:${x.ndvi * m * 200}%"><i>${(x.ndvi * m).toFixed(2)}</i></div>`).join("")}</div>` : ""}${x.kind === "alert" ? `<p style="color:var(--mu)">Historical comparison: baseline period not loaded in demo. This is an indicator; verification may be needed.</p>` : ""}${rel.length ? `<h3>Linked records</h3>${rel.map((o) => `<div><a href="#" data-l="${o.id}" style="color:var(--bl)">${o.id}</a> ${esc(o.cat || o.name || o.type || "")}</div>`).join("")}` : ""}</div>`;
+      )}</dl>${x.kind === "restoration" ? `<h3>Vegetation index trend (demo)</h3><div class="bars" style="height:70px">${[0.6, 0.75, 0.9, 1].map((m, i) => `<div style="height:${x.ndvi * m * 200}%"><i>${(x.ndvi * m).toFixed(2)}</i></div>`).join("")}</div>` : ""}${x.kind === "alert" ? (liveImg(x) ? `<p style="color:var(--mu)">This is an indicator; verification may be needed.</p><section id="dp-img" aria-labelledby="dp-img-h"></section>` : `<p style="color:var(--mu)">Historical comparison: baseline period not loaded in demo. This is an indicator; verification may be needed.</p>`) : ""}${rel.length ? `<h3>Linked records</h3>${rel.map((o) => `<div><a href="#" data-l="${o.id}" style="color:var(--bl)">${o.id}</a> ${esc(o.cat || o.name || o.type || "")}</div>`).join("")}` : ""}</div>`;
   $("#dp").classList.add("open");
+  if (liveImg(x)) loadImagery(x.id);
   $("#cl").focus();
   $("#cl").onclick = closeD;
   document.querySelectorAll("[data-l]").forEach(
@@ -328,4 +329,58 @@ function openD(id) {
         openD(a.dataset.l);
       }),
   );
+}
+/* Sentinel-2 thumbnails for live alerts (issue #12), from /api/v1/imagery/{id}.
+   Demo alerts never show real imagery: a real image next to a simulated alert would suggest it was observed.
+   Each PNG is rendered on the server's first request and counts against its daily cap, so only true colour
+   loads with the panel; NDVI waits for a click. If the API has no imagery route or no CDSE client, the
+   section says so and nothing else changes. */
+const liveImg = (x) => x.kind === "alert" && mode === "live" && API.ok;
+const IMG_KIND = { truecolor: "True colour", ndvi: "Vegetation index (NDVI)" };
+function imgFig(im) {
+  const s = im.scene,
+    when = s && s.captured_at ? s.captured_at.slice(0, 10) : null,
+    cap =
+      (im.period === "before" ? "Before" : "After") +
+      (when ? ` · scene ${when}` : ` · ${im.window.from} to ${im.window.to}`) +
+      (s && s.cloud_pct != null ? ` · ${Math.round(s.cloud_pct)} % cloud` : "");
+  return `<figure><img src="${esc(im.url.replace(/^\//, ""))}" alt="${esc(IMG_KIND[im.kind] + ", " + cap)}" width="512" height="512" loading="lazy" decoding="async"><figcaption>${esc(cap)}</figcaption></figure>`;
+}
+function imgRow(d, kind) {
+  const ims = d.images.filter((im) => im.kind === kind);
+  return `<h4>${IMG_KIND[kind]}</h4><div class="imgs">${ims.map(imgFig).join("")}</div>`;
+}
+async function loadImagery(id) {
+  const d = await getJSON("api/v1/imagery/" + encodeURIComponent(id), 5000),
+    box = $("#dp-img");
+  if (!box || $("#dp-h").textContent !== id) return; /* the panel moved on to another record */
+  const h = `<h3 id="dp-img-h">Satellite imagery</h3>`;
+  if (!d || !d.configured || !Array.isArray(d.images)) {
+    box.innerHTML = `${h}<p class="imn">${d ? "Satellite imagery is not configured on this server." : "No satellite imagery available for this alert."}</p>`;
+    return;
+  }
+  const hasNdvi = d.images.some((im) => im.kind === "ndvi");
+  box.innerHTML = `${h}<p class="imn">${esc(d.note || "")}</p>${imgRow(d, "truecolor")}<div id="dp-ndvi">${hasNdvi ? `<button class="btn" id="dp-ndvi-b">Show vegetation index (NDVI)</button>` : ""}</div><p class="imn">${esc(d.attribution || "")}${d.licence ? " · " + esc(d.licence) : ""}</p>`;
+  const wire = () =>
+    box.querySelectorAll("img").forEach((img) => {
+      if (img.dataset.w) return;
+      img.dataset.w = 1;
+      img.onerror = () => {
+        img.replaceWith(
+          Object.assign(document.createElement("div"), { className: "imx", textContent: "No image" }),
+        );
+      };
+    });
+  wire();
+  const b = $("#dp-ndvi-b");
+  if (b)
+    b.onclick = () => {
+      $("#dp-ndvi").innerHTML = imgRow(d, "ndvi");
+      wire();
+      const h4 = $("#dp-ndvi h4");
+      if (h4) {
+        h4.tabIndex = -1;
+        h4.focus();
+      }
+    };
 }
