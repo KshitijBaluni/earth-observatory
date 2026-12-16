@@ -48,8 +48,12 @@ function bind(rows, name) {
   if (x) x.onclick = () => csv(rows, name);
   document.querySelectorAll("tr[data-id],[data-id]").forEach((t) => {
     t.onclick = () => openD(t.dataset.id);
+    /* preventDefault stops the same Enter from also pressing the panel's Close button once focus moves there. */
     t.onkeydown = (e) => {
-      if (e.key === "Enter") openD(t.dataset.id);
+      if (e.key === "Enter" || (e.key === " " && t.getAttribute("role") === "button")) {
+        e.preventDefault();
+        openD(t.dataset.id);
+      }
     };
   });
 }
@@ -274,12 +278,25 @@ function render() {
   if (tab === 8) initStory();
   if (tab === 10) initGlobe();
 }
+/* Closing the detail panel returns focus to the element that opened it. */
+let dpFrom = null;
+function closeD() {
+  const dp = $("#dp");
+  if (!dp.classList.contains("open")) return;
+  dp.classList.remove("open");
+  if (dp.contains(document.activeElement)) {
+    const t = dpFrom && dpFrom.isConnected ? dpFrom : $("#app");
+    t.focus();
+  }
+}
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") $("#dp").classList.remove("open");
+  if (e.key === "Escape") closeD();
 });
 function openD(id) {
   const x = ALL.find((o) => o.id === id);
   if (!x) return;
+  const dp = $("#dp");
+  if (!dp.contains(document.activeElement)) dpFrom = document.activeElement;
   const skip = ["kind", "rk", "ndvi"];
   let rel = ALL.filter(
     (o) =>
@@ -290,7 +307,7 @@ function openD(id) {
         (o.alerts && o.alerts.includes(id))),
   );
   $("#dp").innerHTML =
-    `<div class="dh"><div><div class="dk">${KIND[x.kind]}</div><h2>${x.id}</h2></div><button class="btn" id="cl">Close</button></div><div class="db">${mode === "live" ? `<span class="tag">Live record · ${esc(x.source || "")}</span>` : `<span class="tag">Illustrative demo record</span>`}${x.status ? ` <span class="bd ${sc(x.status)}"><i></i>${x.status}</span>` : ""}<dl>${Object.entries(
+    `<div class="dh"><div><div class="dk">${KIND[x.kind]}</div><h2 id="dp-h">${x.id}</h2></div><button class="btn" id="cl">Close</button></div><div class="db">${mode === "live" ? `<span class="tag">Live record · ${esc(x.source || "")}</span>` : `<span class="tag">Illustrative demo record</span>`}${x.status ? ` <span class="bd ${sc(x.status)}"><i></i>${x.status}</span>` : ""}<dl>${Object.entries(
       x,
     )
       .filter(([k, v]) => !skip.includes(k) && v != null)
@@ -303,7 +320,7 @@ function openD(id) {
       )}</dl>${x.kind === "restoration" ? `<h3>Vegetation index trend (demo)</h3><div class="bars" style="height:70px">${[0.6, 0.75, 0.9, 1].map((m, i) => `<div style="height:${x.ndvi * m * 200}%"><i>${(x.ndvi * m).toFixed(2)}</i></div>`).join("")}</div>` : ""}${x.kind === "alert" ? `<p style="color:var(--mu)">Historical comparison: baseline period not loaded in demo. This is an indicator; verification may be needed.</p>` : ""}${rel.length ? `<h3>Linked records</h3>${rel.map((o) => `<div><a href="#" data-l="${o.id}" style="color:var(--bl)">${o.id}</a> ${esc(o.cat || o.name || o.type || "")}</div>`).join("")}` : ""}</div>`;
   $("#dp").classList.add("open");
   $("#cl").focus();
-  $("#cl").onclick = () => $("#dp").classList.remove("open");
+  $("#cl").onclick = closeD;
   document.querySelectorAll("[data-l]").forEach(
     (a) =>
       (a.onclick = (e) => {
