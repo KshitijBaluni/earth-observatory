@@ -58,6 +58,34 @@ function lastRun(s) {
     return `<span style="color:var(--rd)">Failed ${ago(r.started_at)}</span><br><small style="color:var(--mu)">${esc(r.error.slice(0, 160))}</small>`;
   return `<span style="color:var(--gr)">OK</span> ${ago(r.finished_at)} · ${r.rows_added} rows${iv ? '<br><small style="color:var(--mu)">' + iv + "</small>" : ""}`;
 }
+/* Data Sources view, Attributions panel: credits for the records held in the current mode, from
+   /api/v1/attributions (built from the licence stored on each row). Without a backend only the inline
+   demo data is shown, so it credits that alone. */
+const DEMO_CREDIT = "Earth Observatory illustrative demo dataset. Simulated records, no third-party data.",
+  ATTR = { demo: null, live: null, at: { demo: 0, live: 0 } };
+function attrRows() {
+  const a = ATTR[mode];
+  if (a) return a.sources || false;
+  if (API.ok) return null;
+  return mode === "demo"
+    ? [
+        {
+          source: "demo",
+          credit: DEMO_CREDIT,
+          records: ALL.length,
+          licences: [{ licence: "Illustrative demo data (not real observations)", records: ALL.length }],
+        },
+      ]
+    : [];
+}
+async function refreshAttributions() {
+  const m = mode;
+  if (!API.ok || Date.now() - ATTR.at[m] < 15e3) return;
+  ATTR.at[m] = Date.now();
+  const d = await getJSON("api/v1/attributions?mode=" + m, 5000);
+  ATTR[m] = d || { sources: false };
+  if (tab === 6 && mode === m) render();
+}
 let srcAt = 0;
 async function refreshSources() {
   if (!API.ok || Date.now() - srcAt < 15e3) return;

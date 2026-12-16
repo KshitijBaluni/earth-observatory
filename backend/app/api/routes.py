@@ -31,6 +31,7 @@ LIVE_WINDOW_DAYS = 7  # alerts (FIRMS: near real time)
 LIVE_ALERT_LIMIT = 3000
 LIVE_SPECIES_DAYS = 30  # occurrences arrive in GBIF days or weeks after observation
 LIVE_SPECIES_LIMIT = 3000
+DEMO_CREDIT = "Earth Observatory illustrative demo dataset. Simulated records, no third-party data."
 
 COLLECTIONS: dict[str, type] = {
     "alerts": Alert,
@@ -168,6 +169,45 @@ def bootstrap(request: Request, session: SessionDep, mode: Mode = "demo") -> dic
 @router.get("/api/v1/sources")
 def sources(request: Request, session: SessionDep) -> list[dict[str, Any]]:
     return _sources(session, request)
+
+
+@router.get("/api/v1/attributions")
+def attributions(request: Request, session: SessionDep, mode: Mode = "live") -> dict[str, Any]:
+    """Credits for every source that has stored records in this mode, built from the stored rows.
+
+    Groups the `licence` stored on each row, so the page shows what is actually held, not what an
+    adapter could fetch. Per-record attribution (e.g. a GBIF rights holder) stays on each record.
+    """
+    adapters = {a.name: a for a in request.app.state.adapters}
+    sources = {s.name: s for s in session.scalars(select(DataSource))}
+    counts: dict[str, dict[str, int]] = {}
+    for model in COLLECTIONS.values():
+        q = (
+            select(model.source, model.licence, func.count())
+            .where(model.is_demo.is_(mode == "demo"))
+            .group_by(model.source, model.licence)
+        )
+        for source, licence, n in session.execute(q):
+            by_licence = counts.setdefault(source, {})
+            key = licence or "Not recorded"
+            by_licence[key] = by_licence.get(key, 0) + n
+    out = []
+    for name in sorted(counts):
+        adapter, ds = adapters.get(name), sources.get(name)
+        by_licence = counts[name]
+        out.append(
+            {
+                "source": name,
+                "url": ds.url if ds else None,
+                "credit": adapter.attribution if adapter else DEMO_CREDIT if name == "demo" else None,
+                "records": sum(by_licence.values()),
+                "licences": [
+                    {"licence": k, "records": v}
+                    for k, v in sorted(by_licence.items(), key=lambda kv: (-kv[1], kv[0]))
+                ],
+            }
+        )
+    return {"mode": mode, "sources": out}
 
 
 @router.get("/api/v1/{collection}")
