@@ -73,8 +73,9 @@ const cell = (c, r) => {
   const v = c[1](r);
   return v == null || v === "" ? "—" : c[2] ? v : esc(v);
 };
+/* The first cell (the record ID) is a real button, so keyboard and screen-reader users get a named control; the row stays clickable for mouse users. */
 function table(cols, rows, tag) {
-  return `<div class="tw"><table><tr>${cols.map((c) => `<th>${c[0]}</th>`).join("")}</tr>${rows.map((r) => `<tr tabindex="0" data-id="${r.id}">${cols.map((c) => `<td>${cell(c, r)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="9">No records match these filters. Clear a filter to see more.</td></tr>`}</table></div>`;
+  return `<div class="tw"><table><tr>${cols.map((c) => `<th>${c[0]}</th>`).join("")}</tr>${rows.map((r) => `<tr data-id="${r.id}">${cols.map((c, i) => `<td>${i ? cell(c, r) : `<button type="button" class="rb">${cell(c, r)}<span class="sr">, open details</span></button>`}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="9">No records match these filters. Clear a filter to see more.</td></tr>`}</table></div>`;
 }
 const stc = (r) => `<span class="bd ${sc(r.status)}"><i></i>${r.status}</span>`;
 const exp = (n) => `<button class="btn" id="ex">Export CSV</button>`;
@@ -89,7 +90,7 @@ const views = [
     return (
       filters(1) +
       `<div class="cards"><div class="card"><b>${a.length}</b><span>Change alerts</span></div><div class="card"><b>${HAN(a)}${a.some((x) => x.ha != null) ? " ha" : ""}</b><span>Flagged area (indicator)</span></div><div class="card"><b>${a.filter((x) => x.cat.startsWith("Forest")).length}</b><span>Forest-loss alerts</span></div><div class="card"><b>${a.filter((x) => /Wetland|Mangrove|Flood/.test(x.cat)).length}</b><span>Water ecosystem alerts</span></div><div class="card"><b>${r.length}</b><span>Restoration projects</span></div><div class="card"><b>${fv}</b><span>Verified/reviewed evidence</span></div><div class="card"><b>${a.filter((x) => x.status === "Unresolved").length}</b><span>Unresolved cases</span></div></div>
-<div class="grid"><div class="pn"><h3>Map</h3>${mapSvg([...a, ...r, ...h, ...b], F.c)}</div><div><div class="pn"><h3>${a.some((x) => x.ha != null) ? "Flagged area by month (ha)" : "Alerts by month"}</h3>${trend(a)}</div><div class="pn"><h3>Evidence by status</h3>${donutBlock(e)}</div><div class="pn"><h3>Regional comparison</h3>${Object.entries(
+<div class="grid"><div class="pn"><h2>Map</h2>${mapSvg([...a, ...r, ...h, ...b], F.c)}</div><div><div class="pn"><h2>${a.some((x) => x.ha != null) ? "Flagged area by month (ha)" : "Alerts by month"}</h2>${trend(a)}</div><div class="pn"><h2>Evidence by status</h2>${donutBlock(e)}</div><div class="pn"><h2>Regional comparison</h2>${Object.entries(
         R,
       )
         .map(([k, v]) => {
@@ -97,7 +98,7 @@ const views = [
           return `<div style="margin:6px 0">${v[1]} <span style="color:var(--mu)">${Math.round(n)} ha</span><div class="pg"><i style="width:${Math.min(100, n / 4.1)}%"></i></div></div>`;
         })
         .join("")}</div></div></div>
-<div class="pn"><h3>Latest alerts</h3>${table(
+<div class="pn"><h2>Latest alerts</h2>${table(
         [
           ["ID", (r) => r.id],
           ["Region", (r) => r.region],
@@ -251,8 +252,8 @@ function render() {
     app.innerHTML =
       `<div class="ph"><div><h1>${META[tab][0]}</h1></div></div><div class="pn">` +
       (API.ok
-        ? `<h3>Connected data: no live records yet</h3><p>The backend is running, but no source has delivered records in the last ${LIVE.days || 7} days. Demo records are not substituted. Add a source key to the server-side .env and run the worker; see Data Sources.</p>`
-        : `<h3>Connected data: not configured</h3><p>No live integrations are set up, so no records are shown. Demo records are not substituted. Add credentials server-side (e.g. FIRMS MAP_KEY, GFW API key, Copernicus account) and implement the connectors listed under Data Sources.</p>`) +
+        ? `<h2>Connected data: no live records yet</h2><p>The backend is running, but no source has delivered records in the last ${LIVE.days || 7} days. Demo records are not substituted. Add a source key to the server-side .env and run the worker; see Data Sources.</p>`
+        : `<h2>Connected data: not configured</h2><p>No live integrations are set up, so no records are shown. Demo records are not substituted. Add credentials server-side (e.g. FIRMS MAP_KEY, GFW API key, Copernicus account) and implement the connectors listed under Data Sources.</p>`) +
       `</div>`;
     return;
   }

@@ -30,14 +30,35 @@ after, only the two items below that are still open.
 - Reduced motion: when the system asks for it, the globe and terrain do not auto-rotate (the chip can still turn it on).
 - Focus ring also shown for links and other focusable elements.
 
+## Fixed in the second pass (2026-12-17)
+
+- Heading order: panel titles are `h2` (were `h3` straight after the page `h1`), Planning's "Deliverables" is
+  `h3` (was `h4`). Styles moved with them, so nothing looks different.
+- Table rows: the ID cell holds a real `<button>` (announced as "ID, open details"), so rows are no longer a
+  focusable `tr` with no role. The whole row is still clickable with the mouse; Enter and Space work on the
+  button; closing the panel returns focus to it.
+- Global search is an ARIA combobox: `aria-expanded`, `aria-controls`, a `listbox` of `option`s, Up/Down arrow
+  keys move `aria-activedescendant` (focus stays in the input, wraps at both ends), Enter opens the chosen record.
+  A polite status region announces "N records found" (and "first 8 shown" when there are more) or "No records match."
+
+How it was checked: axe-core 4.10.2 (same rules) on every view except the two 3D views, 1440 and 375 px, light
+and dark, static and API-served; Connected mode (empty state) through the API. Heading-order findings went from
+4 to 0; nothing new was introduced. 22 scripted keyboard checks (row button, search combobox, focus return) pass.
+Screenshots of every view at 1440 and 375 px, both themes, are pixel-identical to `main`, apart from the 3D globe,
+which differs between two runs of `main` too (animated satellites).
+
+Design decisions: clickable rows get a real button in the ID cell rather than `role="button"` on the `tr`,
+which would drop the table's row and cell semantics. Search follows the ARIA combobox pattern with
+`aria-activedescendant`, so focus never leaves the input. (To be copied into the Decisions table of
+`ARCHITECTURE.md` once the open PRs that edit that file are merged.)
+
 ## Still open
 
 - Story: inactive chapters are dimmed with opacity (contrast about 2–3:1) until scrolled into view. Needs a
   design decision: keep the effect, dim less, or not dim text.
-- Heading order: panels use `h3` straight after the page `h1` (Overview, Planning). Changing to `h2` needs matching
-  styles.
-- Global search results: no combobox/listbox semantics and no arrow-key navigation; result count is not announced.
+- Planning at ≤ 800 px: two tables ("POC build phases", "Open decisions") scroll sideways but cannot be reached
+  with the keyboard (axe `scrollable-region-focusable`). The first pass only ran axe at 1440 px, so this was
+  missed then; it is not new.
 - 3D globe and terrain: canvas content (regions, markers) is mouse/touch only. Region buttons outside the canvas
   work with the keyboard; a keyboard path to individual 3D markers is not there yet.
-- Table rows act as buttons (`tabindex="0"`, Enter) but are not announced as such.
 - Screen-reader pass with NVDA and VoiceOver, and 200 %/400 % zoom checks.

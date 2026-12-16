@@ -54,8 +54,13 @@
             placeholder="Search all records"
             aria-label="Search all records"
             autocomplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded="false"
+            aria-controls="gr"
           /><kbd>/</kbd>
-          <div class="gr" id="gr"></div>
+          <div class="gr" id="gr" aria-label="Search results"></div>
+          <div class="sr" id="gs-st" role="status"></div>
         </div>
         <span class="pill" id="pill"></span
         ><button class="ib" id="theme" aria-label="Toggle light or dark theme">
