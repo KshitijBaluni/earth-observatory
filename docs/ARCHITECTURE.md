@@ -97,7 +97,7 @@ flowchart LR
   RV -->|merge| MAIN[main] --> PG[Pages redeploys frontend/]
 ```
 
-The agent never merges or pushes to `main`. Stacked PRs: merge from the bottom; retarget each child PR to `main`
+The agent never merges or pushes to `main`; branch protection enforces this (PR and the 4 CI checks required, admins included). Stacked PRs: merge from the bottom; retarget each child PR to `main`
 before deleting the merged branch, or GitHub closes the child.
 
 ## Stack
@@ -282,6 +282,7 @@ For example summarising an alert's evidence or triaging new alerts. Built on the
 | AI agents | Yes. Start with Claude Code in GitHub Actions for code and site work. In-product agents later. | 2026-12-15 |
 | Frontend split (#3) | No build step. Classic `<script>` files in a fixed order sharing one global scope (PR A); Prettier as a dev-only formatter with a CI check (PR B). ES modules or a framework only via a separate proposal. | 2026-12-15 |
 | Nightly agent | A Claude Code cloud scheduled task runs at 02:00–06:00 IST, one PR per run, in milestone order. It skips `needs-owner` issues, writes a `Nightly report` issue, never merges. No connectors attached. | 2026-12-15 |
+| Branch protection | `main`: PR required (0 approvals), checks backend, demo-data-in-sync, frontend-format, docker; applies to admins; no force-push or deletion. Strict up-to-date off, so stacked PRs merge without rebasing. | 2026-12-16 |
 | Accessibility | WCAG 2.1 AA. First pass merged (#35); details in `docs/ACCESSIBILITY.md`. | 2026-12-16 |
 | Commercial use | Yes, eventually. Only commercially licensed data. IUCN and Earth Engine excluded, GBIF NC records filtered. | 2026-12-15 |
 

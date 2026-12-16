@@ -86,7 +86,7 @@ the nightly agent will run out of work within a night or two unless some of thes
 
 ```mermaid
 quadrantChart
-  title Risks: likelihood vs impact (IDs match the table)
+  title Open risks: likelihood vs impact (IDs match the table)
   x-axis Low likelihood --> High likelihood
   y-axis Low impact --> High impact
   quadrant-1 Act now
@@ -95,7 +95,6 @@ quadrantChart
   quadrant-4 Reduce
   R1: [0.88, 0.78]
   R2: [0.9, 0.55]
-  R3: [0.48, 0.9]
   R4: [0.38, 0.8]
   R5: [0.68, 0.62]
   R6: [0.22, 0.93]
@@ -109,8 +108,8 @@ quadrantChart
 |---|---|---|---|---|---|
 | R1 | **No server.** Ingest runs only by hand on the owner's machine; Connected mode isn't public; data goes stale. | High | High | Choose a VPS; deploy with `compose.yaml` (worker included). | #16 |
 | R2 | **`docker compose up` fails on `main`.** `env_file` is a mapping; the Compose spec schema rejects it for `api` and `worker` (checked 2026-12-16). CI only builds the image, so it wasn't caught. | Certain | Medium | Fix is in #34. Add a `docker compose config` step to CI. | #34 |
-| R3 | **`main` has no branch protection.** "Agents never push to `main`" is a prompt rule, not enforced. | Medium | High | Protect `main`: require PR + passing checks, no force-push. | — |
-| R4 | **Public repo, unattended agent.** Anyone can comment on issues the nightly agent reads (prompt injection). No connectors are attached, which limits the damage. | Medium | High | Tell the agent to act only on the owner's comments; R3. | — |
+| R3 | ✅ **Resolved 2026-12-16.** `main` had no branch protection. Now protected for everyone, admins included: PR required (0 approvals), the 4 CI checks must pass, no force-push or deletion. New required CI jobs must be added to the protection by hand. | — | — | Done. | — |
+| R4 | **Public repo, unattended agent.** Anyone can comment on issues the nightly agent reads (prompt injection). No connectors are attached, which limits the damage. | Medium | High | Tell the agent to act only on the owner's comments. Branch protection (R3) stops it reaching `main` without a PR. | — |
 | R5 | **Integrations never run for real.** CDSE imagery (#32, #33) and S3 backups (#34) were tested against mocks only; the agent's sandbox can't reach those hosts. | High | Medium | One manual test with real credentials before merge or right after. | #32–#34 |
 | R6 | **Licences not confirmed** for GFW components, PDOK datasets, Mangrove Watch; CDSE terms page wasn't readable from the sandbox. Commercial use depends on it. | Medium | Very high | Owner checks the official terms and records them on each issue. | #2, #13, #14 |
 | R7 | **No backups on `main`.** SQLite on one volume; losing it loses ingest history. | Low (no server yet) | High | Merge #34 and pick a bucket before the first deploy. | #18 |
