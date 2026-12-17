@@ -1,6 +1,8 @@
 # Earth Observatory — Copilot instructions
 
 This file loads automatically in every Copilot Chat / coding-agent session in this repo.
+Claude Code reads the same agents and skills through `.claude/agents` and `.claude/skills`
+(symlinks to `.github/agents` and `.github/skills`).
 The full rules live in `/CLAUDE.md` — read it before non-trivial work. This file is a
 condensed version so Copilot has the hard constraints without being asked.
 
@@ -43,8 +45,11 @@ blocker changes.
   or docs as if they were.
 - Don't refactor the frontend ad hoc (no ES modules, no framework) — that needs its own
   proposal; see issue #3.
-- One change per PR. Branches: `feat/`, `fix/`, `docs/`. Never push to `main`, never merge —
-  open a PR and stop.
+- One change per PR. Branches: `feat/`, `fix/`, `docs/` (the nightly agent uses
+  `agent/<issue>-<slug>`). Never push to `main`, never merge — open a PR and stop.
+- Write `Closes #N` only when the PR fully resolves the issue; otherwise `Part of #N`.
+  GitHub closes an issue when close/fix/resolve (any form) comes right before `#N`, even in
+  "doesn't close #N".
 
 ## Before opening a PR
 - `cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .`

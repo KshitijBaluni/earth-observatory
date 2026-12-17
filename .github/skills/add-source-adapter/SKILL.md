@@ -59,8 +59,9 @@ Cover:
 ## 6. Verify and run once manually
 ```
 cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .
-uv run python -m app.jobs.run_once "<adapter name>"
+uv run python -m app.jobs.run_once "<adapter name>"   # only if the key is in .env
 ```
+No key (e.g. the nightly agent)? Skip the manual run and say so in the PR.
 
 ## 7. PR
-One adapter per PR, branch `feat/<provider>-adapter`. Don't push to `main`.
+One adapter per PR, branch `feat/<provider>-adapter` (nightly agent: `agent/<issue>-<slug>`). Don't push to `main`.
