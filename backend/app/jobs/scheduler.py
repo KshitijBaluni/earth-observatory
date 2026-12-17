@@ -5,7 +5,7 @@ Also logs an hourly heartbeat.
 """
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from sqlalchemy import func, select
@@ -56,6 +56,25 @@ def heartbeat(factory: sessionmaker[Session]) -> None:
     log.info("Worker alive. Live alerts stored: %s. Adapters: %s", live, [a.name for a in ADAPTERS] or "none")
 
 
+def _add_prerender(scheduler: BlockingScheduler, factory: sessionmaker[Session], settings: Settings) -> None:
+    from app import imagery  # imported here: app.imagery_cache imports redact from this module
+    from app.jobs.prerender import prerender
+
+    if not imagery.configured(settings):
+        log.warning("Imagery pre-render skipped: CDSE credentials not configured")
+        return
+    scheduler.add_job(
+        prerender,
+        "interval",
+        hours=1,
+        args=[factory, settings, imagery.CdseClient(settings), set()],
+        next_run_time=datetime.now(UTC) + timedelta(minutes=5),  # after the first source runs
+        id="imagery-prerender",
+        max_instances=1,
+        coalesce=True,
+    )
+
+
 def main() -> None:
     settings = get_settings()
     logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -78,6 +97,8 @@ def main() -> None:
             max_instances=1,
             coalesce=True,
         )
+    if settings.imagery_prerender_per_run > 0:
+        _add_prerender(scheduler, factory, settings)
     log.info("Worker starting")
     scheduler.start()
 

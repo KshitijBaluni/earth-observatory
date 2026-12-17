@@ -30,7 +30,7 @@ With Docker (API + worker):
 docker compose up --build
 ```
 
-Known issue: on `main` this currently fails Compose validation (`env_file`); the fix is in PR #34. See [docs/STATUS.md](docs/STATUS.md#known-issues).
+On a server, add `--profile prod` for HTTPS (Caddy) and `--profile backup` for continuous SQLite backups to an S3-compatible bucket ([docs/BACKUPS.md](docs/BACKUPS.md)).
 
 Without Docker (needs [uv](https://docs.astral.sh/uv/)):
 
@@ -61,7 +61,7 @@ https://kshitijbaluni.github.io/earth-observatory/ (redeploys on every push to `
 
 ## Stack
 
-FastAPI + SQLite (SQLAlchemy, Alembic), a scheduled ingest worker (APScheduler), Docker Compose (`api`, `worker`, optional `caddy` for HTTPS). The UI in `frontend/` (plain HTML, CSS and ordered scripts, no build step) reads from the API and falls back to its built-in demo data when no backend is present (GitHub Pages). Details, data model and API: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+FastAPI + SQLite (SQLAlchemy, Alembic), a scheduled ingest worker (APScheduler), Docker Compose (`api`, `worker`, optional `caddy` for HTTPS and `litestream` for backups). The UI in `frontend/` (plain HTML, CSS and ordered scripts, no build step) reads from the API and falls back to its built-in demo data when no backend is present (GitHub Pages). Details, data model and API: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Contribute
 
@@ -71,7 +71,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Us
 
 0. ✅ Scaffold: FastAPI, SQLite, Docker Compose. The UI reads from `/api`. Demo looks identical.
 1. First live data: NASA FIRMS fires and GBIF species records (✅ ingesting), live records in Connected mode (✅).
-2. Global Forest Watch alerts and Copernicus Sentinel imagery per alert.
+2. Global Forest Watch alerts and Copernicus Sentinel imagery per alert (imagery API ✅, shown in the UI next).
 3. Context layers: PDOK, Global Mangrove Watch, restoration vegetation trends.
 4. Hardening: collaborator login, backups, deploy pipeline, attributions page.
 5. AI features in the product (evidence summaries, alert triage).

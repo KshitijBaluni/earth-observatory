@@ -17,6 +17,7 @@ USER eo
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     DATABASE_URL=sqlite:////data/earth.db \
+    IMAGERY_DIR=/data/imagery \
     FRONTEND_DIR=/app/frontend
 
 EXPOSE 8000
