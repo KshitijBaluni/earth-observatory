@@ -155,13 +155,26 @@ class SourceRun(Base):
 
 
 class ImageryAsset(Base):
-    """A cached image (thumbnail, NDVI render) for a record. Files live on disk, not in the DB."""
+    """A cached image (thumbnail, NDVI render) for a record. Files live on disk, not in the DB.
+
+    One row per (record, kind, period), e.g. ("FIRMS-...", "ndvi", "before").
+    """
 
     __tablename__ = "imagery_asset"
+    __table_args__ = (
+        UniqueConstraint("record_id", "kind", "period", name="uq_imagery_asset_record_kind_period"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     record_id: Mapped[str] = mapped_column(String(64), index=True)
     provider: Mapped[str] = mapped_column(String(40))
+    # truecolor | ndvi, and before | after the alert date
+    kind: Mapped[str] = mapped_column(String(20), default="truecolor", server_default="truecolor")
+    period: Mapped[str] = mapped_column(String(10), default="after", server_default="after")
+    window_from: Mapped[date | None] = mapped_column(Date)  # search window for the least-cloudy scene
+    window_to: Mapped[date | None] = mapped_column(Date)
+    licence: Mapped[str | None] = mapped_column(String(80))
+    attribution: Mapped[str | None] = mapped_column(String(200))
     scene_id: Mapped[str | None] = mapped_column(String(160))
     captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cloud_pct: Mapped[float | None] = mapped_column(Float)

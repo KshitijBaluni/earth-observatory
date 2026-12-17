@@ -50,3 +50,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -f docker/Dockerfile -t earth-observatory:ci .
+
+  backup-restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Litestream backup and restore with the real compose stack (file replica, no bucket)
+        run: scripts/check-backup-restore.sh
