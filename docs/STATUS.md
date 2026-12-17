@@ -27,7 +27,7 @@ gantt
 |---|---|---|---|
 | 0 Scaffold | 2 | 0 | — |
 | 1 First live data | 13 | 1 | #11 GitHub agent (owner: secret) |
-| 2 Forest + imagery | 0 | 4 | #12 imagery (PRs #32, #33), #2 GFW (blocked) |
+| 2 Forest + imagery | 0 | 4 | #12 imagery (PRs #32, #33, #37), #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
 | 4 Hardening | 1 | 7 | #18 backups (PR #34), #4 rest, #19, #20; #16, #17 blocked |
 | 5 In-product AI | 0 | 1 | #21 |
@@ -51,12 +51,14 @@ Live demo (static, demo data): https://kshitijbaluni.github.io/earth-observatory
 ```mermaid
 flowchart RL
   P34["#34 Litestream backups<br/>closes #18 · fixes compose env_file"] --> P33["#33 Sentinel-2 scene metadata<br/>#12 part 2"] --> P32["#32 Sentinel-2 thumbnails + NDVI<br/>#12 part 1 · migration 0003"] --> M[main]
+  P37["#37 thumbnails in the record panel<br/>#12 part 3 · frontend only"] --> M
   classDef pr fill:#fff3cd,stroke:#b7791f,color:#111
-  class P32,P33,P34 pr
+  class P32,P33,P34,P37 pr
 ```
 
 All CI green and mergeable. Merge bottom-up (#32 → #33 → #34). #34 only shares docs, `.env.example` and `ci.yml`
-with the imagery PRs; if #32 is rejected, #34 needs a rebase onto `main`.
+with the imagery PRs; if #32 is rejected, #34 needs a rebase onto `main`. #37 is based on `main` and shares no
+files with #32–#34; it shows images once #32 and #33 are merged, so merge it after them.
 
 ## Blocked on the owner
 
@@ -79,7 +81,7 @@ flowchart LR
   class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4 b
 ```
 
-Only #19 (attributions page), #20 (vendor three.js and fonts), the rest of #4 and #12 part 3 are unblocked, so
+Only #19 (attributions page), #20 (vendor three.js and fonts), the rest of #4 and #12 part 4 (optional worker pre-rendering) are unblocked, so
 the nightly agent will run out of work within a night or two unless some of these are decided.
 
 ## Risks

@@ -1457,3 +1457,40 @@ dl {
     bottom: 52px;
   }
 }
+/* Satellite imagery in the record panel (live alerts). */
+#dp-img h4 {
+  margin: 12px 0 6px;
+  font-size: 13px;
+}
+.imgs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.imgs figure {
+  margin: 0;
+}
+.imgs img,
+.imx {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid var(--ln);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.imx {
+  display: grid;
+  place-items: center;
+  color: var(--mu);
+  font-size: 12px;
+}
+.imgs figcaption,
+.imn {
+  color: var(--mu);
+  font-size: 12px;
+}
+#dp-ndvi .btn {
+  margin-top: 10px;
+}
