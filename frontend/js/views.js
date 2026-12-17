@@ -208,7 +208,7 @@ const views = [
   () => {
     const on = SRC.filter((s) => s[4] === "Connected").length;
     refreshSources();
-    return `<div class="pn"><p style="color:var(--mu);margin-top:0">${API.ok ? `${on} of ${SRC.length} sources connected. Status updates each time you open this page.` : "No source is connected (no backend is running)."} Licence notes are starting points; verify each licence and API term before reuse. Keys are never included.</p><div class="tw"><table><tr><th>Source</th><th>Provides</th><th>Licence / access</th><th>State</th><th>Last run</th></tr>${SRC.map((s) => `<tr><td><a style="color:var(--bl)" href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a></td><td>${esc(s[2])}</td><td style="white-space:normal;min-width:200px">${esc(s[3])}</td><td>${esc(s[4])}</td><td style="white-space:normal;min-width:170px">${lastRun(s)}</td></tr>`).join("")}</table></div></div>`;
+    return `<div class="pn"><p style="color:var(--mu);margin-top:0">${API.ok ? `${on} of ${SRC.length} sources connected. Status updates each time you open this page.` : "No source is connected (no backend is running)."} Licence notes are starting points; verify each licence and API term before reuse. Keys are never included.</p><div class="tw"><table><tr><th>Source</th><th>Provides</th><th>Licence / access</th><th>State</th><th>Last run</th></tr>${SRC.map((s) => `<tr><td><a style="color:var(--bl)" href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a></td><td>${esc(s[2])}</td><td style="white-space:normal;min-width:200px">${esc(s[3])}</td><td>${esc(s[4])}</td><td style="white-space:normal;min-width:170px">${lastRun(s)}</td></tr>`).join("")}</table></div></div>${attrPanel()}`;
   },
   () =>
     `<div class="pn"><p><b>Data status.</b> All records here are simulated demo data. Coordinates are jittered around real regional centres and are not real findings.</p><p><b>Indicators.</b> Each alert: definition (detected change in a named index), source, observation period, confidence (0–1, demo values), verification status, limitation (cloud cover, resolution, seasonality).</p><p><b>Statuses.</b> Detected → Corroborated → Field verified → Scientifically reviewed; Unresolved where evidence conflicts.</p><p><b>Not claimed.</b> Forest change is not automatically illegal deforestation. Overlap is not violation. Planted-tree counts are not restoration success. Vegetation indices are not biodiversity measures.</p></div>`,
@@ -216,6 +216,21 @@ const views = [
   roadmapView,
   globeView,
 ];
+/* Attributions: one row per source that has records in the current mode (see refreshAttributions). */
+function attrPanel() {
+  refreshAttributions();
+  const a = attrRows(),
+    name = (s) => (s.source === "demo" ? "Illustrative demo dataset" : s.source);
+  const body =
+    a === null
+      ? `<p style="color:var(--mu)">Loading…</p>`
+      : a === false
+        ? `<p>Attributions could not be loaded from the server. Try again by reopening this page.</p>`
+        : a.length
+          ? `<ul style="list-style:none;padding:0;margin:0">${a.map((s) => `<li style="padding:10px 0;border-top:1px solid var(--ln)"><b>${s.url ? `<a style="color:var(--bl)" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(name(s))}</a>` : esc(name(s))}</b><br>${esc(s.credit || "—")}<br><span style="color:var(--mu)">Licence: ${s.licences.map((l) => `${esc(l.licence)} (${l.records} record${l.records === 1 ? "" : "s"})`).join("; ")}</span></li>`).join("")}</ul>`
+          : `<p>No records are held in this mode, so no data credit is needed.</p>`;
+  return `<div class="pn"><h2>Attributions</h2><p style="color:var(--mu);margin-top:0">Credits for the records in ${mode === "live" ? "Connected" : "Demo"} mode, built from the licence stored on each record. Per-record credit, such as a GBIF rights holder, is shown in each record's panel. This is a summary: each provider's own terms apply.</p>${body}<p style="color:var(--mu);margin-bottom:0"><b>Software and fonts.</b> three.js r128 (MIT licence); Inter typeface (SIL Open Font Licence 1.1).</p></div>`;
+}
 function render() {
   if (window._cl) {
     window._cl();

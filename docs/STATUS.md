@@ -29,7 +29,7 @@ gantt
 | 1 First live data | 13 | 1 | #11 GitHub agent (owner: secret) |
 | 2 Forest + imagery | 0 | 4 | #12 imagery (PRs #32, #33, #37), #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
-| 4 Hardening | 1 | 7 | #18 backups (PR #34), #4 second pass (open PR), #19, #20; #16, #17 blocked |
+| 4 Hardening | 1 | 7 | #18 backups (PR #34), #4 second pass (open PR), #19 attributions (open PR), #20; #16, #17 blocked |
 | 5 In-product AI | 0 | 1 | #21 |
 
 ## What shipped (on `main`)
@@ -123,5 +123,6 @@ quadrantChart
 - Story view: dimmed chapters fail AA contrast (the bulk of the remaining axe findings). Decision needed on #4.
   Heading order, table-row buttons and the search combobox are fixed (#39). Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - No real screen-reader test yet (#4).
-- Attributions page missing (#19). Required before any public launch with live data (CC BY, Copernicus, NASA).
+- Attributions: the #19 PR adds a panel on the Data sources view, built from stored licences. Copernicus imagery
+  credits join it once #32/#33 merge (imagery is not a record table yet).
 - `iucn_status` stays empty by design (IUCN terms bar commercial use).

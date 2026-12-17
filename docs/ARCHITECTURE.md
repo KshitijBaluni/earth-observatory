@@ -192,6 +192,7 @@ GET  /api/v1/{alerts|restoration|human-activity|biodiversity|evidence}?mode=&reg
 GET  /api/v1/{collection}/{id}                                                                         (phase 0)
 GET  /api/v1/sources                            # state, configured, interval, last run (UTC)    (phase 1 ✅)
 GET  /api/v1/alerts?category=&since=&bbox=      # extra filters                                   (phase 1)
+GET  /api/v1/attributions?mode=demo|live      # credits + stored licence counts per source     (phase 4 ✅, #19)
 GET  /api/v1/imagery/{alert_id}                 # the 4 thumbnails, windows, scenes, attribution  (phase 2 ✅)
 GET  /api/v1/imagery/{alert_id}/{truecolor|ndvi}/{before|after}.png
                                                  # PNG; renders on first request, then cached;    (phase 2 ✅)
@@ -223,6 +224,9 @@ The product will be commercial, so every source must allow commercial use.
 
 - Ingest only data whose licence allows commercial use (CC0, CC BY, public domain, Copernicus/NASA open terms). No NC licences.
 - Store `licence` and attribution on every row. Show an attributions page in the app (e.g. "Contains modified Copernicus Sentinel data [year]", "NASA FIRMS", GBIF dataset citations, "Global Forest Watch / WRI").
+  Built (#19) as the Attributions panel on the Data sources view: `/api/v1/attributions` groups the licence stored on
+  each row by source, for the current mode only, with the adapter's credit text. Per-record credit (GBIF rights holder)
+  stays in the record panel. Without a backend it credits the inline demo data only.
 - Re-check each provider's terms before launch and on each new source. Record the check in the source's adapter docstring.
 - Scraping is not allowed (e.g. PARIVESH). Official APIs only.
 
