@@ -6,7 +6,10 @@ Environmental intelligence web app: nature and ecosystem alerts, restoration tra
 
 Live demo (static, demo data only): https://kshitijbaluni.github.io/earth-observatory/
 
-Phases 0 and most of 1 are built: FastAPI + SQLite backend, two live sources, source status. Next steps: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Phases 0 and 1 are built (except the GitHub agent): FastAPI + SQLite backend, two live sources, source status, split frontend. Phase 2 imagery is in review.
+
+- Architecture and diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Progress, open PRs, risks and known issues: [docs/STATUS.md](docs/STATUS.md)
 
 ![Global overview in demo mode](docs/screenshot.png)
 
@@ -73,7 +76,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Us
 4. Hardening: collaborator login, backups, deploy pipeline, attributions page.
 5. AI features in the product (evidence summaries, alert triage).
 
-Also: split and format the frontend files ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), done once #28 and its follow-up merge), accessibility pass ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4)), vendor CDN dependencies before any serious deployment.
+Also: frontend split and formatting ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), ✅), accessibility ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4), first pass ✅), vendor CDN dependencies before any serious deployment.
 
 ## Data and licensing
 

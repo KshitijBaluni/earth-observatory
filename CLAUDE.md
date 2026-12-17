@@ -1,7 +1,7 @@
 # Earth Observatory: notes for Claude Code
 
 ## Architecture
-`docs/ARCHITECTURE.md` is the source of truth. Phase 0 (scaffold) is done.
+`docs/ARCHITECTURE.md` is the source of truth (diagrams of the system and workflow). `docs/STATUS.md` is the dated snapshot of progress, risks and known issues: update it when a phase, risk or blocker changes.
 - `frontend/`: the UI, no build step. `index.html` is the shell (markup, three.js r128 from cdnjs, Inter from Google Fonts); `css/app.css` holds the styles; `js/*.js` are classic `<script>` files loaded in order and sharing one global scope (`data/demo.js`, `data/world.js`, `map.js`, `story.js`, `nav.js`, `roadmap.js`, `globe.js`, `core.js`, `views.js`, `live.js`). Order matters: a file may only use, at load time, names defined in files above it. The demo arrays in `js/data/demo.js` (`AL`, `RE`, `HI`, `BI`, `EV`, `SRC`) are the fallback when no API answers. `boot()` at the end loads `/api/v1/bootstrap` and replaces them in place. `setMode()` loads `?mode=live` on first switch to Connected mode and swaps the arrays; demo and live are never mixed. The globe and terrain rebuild markers from the current arrays on each render.
 - `backend/`: Python 3.12, FastAPI, SQLAlchemy 2 + Alembic on SQLite (WAL), APScheduler worker. `uv` manages deps.
   - `app/models.py` tables, `app/ui_shape.py` maps rows to the UI's short keys, `app/api/routes.py` endpoints.
