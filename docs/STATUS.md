@@ -30,7 +30,7 @@ gantt
 | 2 Forest + imagery | 4 | 2 | #12 imagery: built, needs one test with real CDSE credentials (owner); #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
 | 4 Hardening | 7 | 4 | #4 rest (Story contrast decision, 3D marker keyboard access, screen reader), #19 rest (world outline source: owner); #16, #17 blocked |
-| 5 In-product AI | 0 | 1 | #21 |
+| 5 In-product AI | 0 | 1 | #21: design proposal in [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md); build waits on owner decisions (budget, key, model, data handling) |
 
 ## What shipped (on `main`)
 
@@ -74,15 +74,15 @@ flowchart LR
   N --> I2 & I13 & I14
   V --> I16["#16 deploy pipeline"]
   K --> I11["#11 GitHub agent"] & P32x["#12 CDSE OAuth client<br/>(real test)"] & P34x["Backup bucket + keys (#34)"]
-  C --> I15["#15 real restoration sites"] & I17["#17 sign-in method"] & A4["#4 Story dimmed chapters"]
+  C --> I15["#15 real restoration sites"] & I17["#17 sign-in method"] & A4["#4 Story dimmed chapters"] & I21["#21 AI: go/no-go, budget,<br/>key, model"]
   I16 --> LIVE[Public Connected mode<br/>+ scheduled ingest]
   classDef b fill:#f8d7da,stroke:#c62828,color:#111
-  class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4 b
+  class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4,I21 b
 ```
 
 Unblocked work left: the part of #4 that
-needs no decision (keyboard access to 3D markers) and #21 (design only). The nightly
-agent runs out of work within a night or two unless some of these are decided.
+needs no decision (keyboard access to 3D markers). #21's design is proposed; building it waits on the owner.
+The nightly agent runs out of work within a night or two unless some of these are decided.
 
 ## Risks
 

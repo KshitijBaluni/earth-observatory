@@ -176,6 +176,7 @@ docs/
   ARCHITECTURE.md      # this file: design, diagrams, decisions
   STATUS.md            # dated snapshot: progress, open PRs, risks, issues
   ACCESSIBILITY.md     # WCAG checks, fixes, open items
+  IN_PRODUCT_AI.md     # phase 5 proposal: AI evidence summaries and alert triage (#21)
 ```
 
 ## Data model
@@ -268,7 +269,7 @@ docker compose up -d --build
 | 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12: imagery API ✅, scene metadata ✅, record panel ✅, worker pre-render ✅; real-credential check waits on owner; #2 blocked |
 | 3 Context layers | PDOK #13, Mangrove Watch #14, restoration NDVI #15 | all blocked on owner (licence, network, data) |
 | 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 backups ✅ (profile `backup`; bucket still to choose); #20 vendored ✅; #19 attributions panel ✅; #4 two passes ✅; #16, #17 blocked |
-| 5 In-product AI | evidence summaries, alert triage #21 | not started |
+| 5 In-product AI | evidence summaries, alert triage #21 | design proposal in [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md); waits on owner decisions |
 
 Notes on what is built: the live bootstrap carries alerts from the last 7 days and species records from the last
 30; the 3D terrain shows one marker per grid cell when a region has more than 80.
@@ -291,7 +292,7 @@ Claude Code running in GitHub Actions (`anthropics/claude-code-action@v1`).
 
 ### 2. Agents inside the product (later, phase 5)
 
-For example summarising an alert's evidence or triaging new alerts. Built on the Claude API from the Python backend, server-side only. Designed separately once real data flows.
+Summarising an alert's evidence and suggesting a review order for new alerts. Built on the Claude API from the Python backend, server-side only, live data only, labelled as AI-generated and not evidence. Proposal (not yet decided or built): [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md).
 
 ## Decisions
 
@@ -318,4 +319,5 @@ Tracked with `needs-owner` issues; summary and risks in [STATUS.md](STATUS.md).
 - Licences: GFW integrated-alert components (#2), PDOK datasets (#13), Mangrove Watch (#14).
 - Source of real restoration sites (#15); sign-in method (#17); backup bucket provider (#34).
 - Budget for paid Sentinel Hub once the free quota is outgrown.
+- In-product AI (#21): go/no-go and budget, which Anthropic account holds the key, model, data handling, who sees it. See [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md#owner-decisions).
 - Which S3-compatible bucket provider holds the backups (ideally the same region as the VPS, a different provider or account from the server).
