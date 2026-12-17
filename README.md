@@ -71,7 +71,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Us
 
 0. ✅ Scaffold: FastAPI, SQLite, Docker Compose. The UI reads from `/api`. Demo looks identical.
 1. First live data: NASA FIRMS fires and GBIF species records (✅ ingesting), live records in Connected mode (✅).
-2. Global Forest Watch alerts and Copernicus Sentinel imagery per alert.
+2. Global Forest Watch alerts and Copernicus Sentinel imagery per alert (imagery API ✅, shown in the UI next).
 3. Context layers: PDOK, Global Mangrove Watch, restoration vegetation trends.
 4. Hardening: collaborator login, backups, deploy pipeline, attributions page.
 5. AI features in the product (evidence summaries, alert triage).

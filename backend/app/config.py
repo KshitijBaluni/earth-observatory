@@ -23,6 +23,16 @@ class Settings(BaseSettings):
     gfw_api_key: str = ""
     cdse_client_id: str = ""
     cdse_client_secret: str = ""
+    # Copernicus Data Space Sentinel Hub endpoints. sentinelhub-py's defaults point at the commercial
+    # Sentinel Hub and do not work with CDSE credentials, so both are set explicitly.
+    cdse_base_url: str = "https://sh.dataspace.copernicus.eu"
+    cdse_token_url: str = (
+        "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token"
+    )
+    # Rendered thumbnails (PNG) are cached here; the Docker image sets /data/imagery (the data volume).
+    imagery_dir: Path = BACKEND_DIR / "data" / "imagery"
+    # New renders allowed per UTC day, to stay inside the free CDSE processing quota. 0 = no new renders.
+    imagery_daily_limit: int = 200
 
 
 @lru_cache
