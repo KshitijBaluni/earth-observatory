@@ -150,28 +150,68 @@ function setup() {
     const d = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() === "#0e1621";
     document.documentElement.dataset.theme = d ? "light" : "dark";
   };
+  /* Combobox pattern: focus stays in the input, the arrow keys move aria-activedescendant through the options,
+     Enter opens the chosen record, and the result count is announced through the #gs-st status region. */
+  const st = $("#gs-st"),
+    opts = () => [...gr.querySelectorAll('[role="option"]')],
+    pick = (i) => {
+      const o = opts();
+      o.forEach((x, j) => x.setAttribute("aria-selected", j === i ? "true" : "false"));
+      if (o[i]) {
+        gs.setAttribute("aria-activedescendant", o[i].id);
+        o[i].scrollIntoView({ block: "nearest" });
+      } else gs.removeAttribute("aria-activedescendant");
+    },
+    hideGr = () => {
+      gr.classList.remove("on");
+      gs.setAttribute("aria-expanded", "false");
+      gs.removeAttribute("aria-activedescendant");
+    };
   gs.oninput = () => {
     const q = gs.value.trim().toLowerCase();
     if (q.length < 2) {
-      gr.classList.remove("on");
+      hideGr();
+      st.textContent = "";
       return;
     }
-    const m = ALL.filter((x) => JSON.stringify(x).toLowerCase().includes(q)).slice(0, 8);
+    const all = ALL.filter((x) => JSON.stringify(x).toLowerCase().includes(q)),
+      m = all.slice(0, 8);
     gr.innerHTML =
       m
         .map(
-          (x) =>
-            `<button data-o="${x.id}"><b>${x.id}</b><span>${esc(x.cat || x.name || x.species || x.type || "")} \u00b7 ${esc(x.region || "")}</span></button>`,
+          (x, i) =>
+            `<button type="button" role="option" tabindex="-1" aria-selected="false" id="gr-${i}" data-o="${x.id}"><b>${x.id}</b><span>${esc(x.cat || x.name || x.species || x.type || "")} \u00b7 ${esc(x.region || "")}</span></button>`,
         )
         .join("") || `<div class="em">No records match \u201c${esc(q)}\u201d</div>`;
+    /* An empty list is not a listbox: the "no records" message is plain text and is announced via the status. */
+    if (m.length) gr.setAttribute("role", "listbox");
+    else gr.removeAttribute("role");
     gr.classList.add("on");
+    gs.setAttribute("aria-expanded", m.length ? "true" : "false");
+    gs.removeAttribute("aria-activedescendant");
+    st.textContent = m.length
+      ? `${all.length} record${all.length === 1 ? "" : "s"} found${all.length > m.length ? `, first ${m.length} shown` : ""}. Use the up and down arrow keys to choose.`
+      : "No records match.";
+  };
+  gs.onkeydown = (e) => {
+    const o = opts();
+    if (!gr.classList.contains("on") || !o.length) return;
+    const i = o.findIndex((x) => x.getAttribute("aria-selected") === "true");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      pick(e.key === "ArrowDown" ? (i + 1) % o.length : i <= 0 ? o.length - 1 : i - 1);
+    } else if (e.key === "Enter" && i >= 0) {
+      e.preventDefault();
+      o[i].click();
+    }
   };
   gr.onclick = (e) => {
     const b = e.target.closest("[data-o]");
     if (b) {
-      openD(b.dataset.o);
-      gr.classList.remove("on");
+      hideGr();
       gs.value = "";
+      st.textContent = "";
+      openD(b.dataset.o);
     }
   };
   document.addEventListener("keydown", (e) => {
@@ -180,11 +220,11 @@ function setup() {
       gs.focus();
     }
     if (e.key === "Escape") {
-      gr.classList.remove("on");
+      hideGr();
       closeSide();
     }
   });
   document.addEventListener("click", (e) => {
-    if (!e.target.closest(".gs")) gr.classList.remove("on");
+    if (!e.target.closest(".gs")) hideGr();
   });
 }
