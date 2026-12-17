@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     imagery_dir: Path = BACKEND_DIR / "data" / "imagery"
     # New renders allowed per UTC day, to stay inside the free CDSE processing quota. 0 = no new renders.
     imagery_daily_limit: int = 200
+    # Worker pre-renders up to this many true-colour thumbnails of recent live alerts per hourly run,
+    # never using more than half of IMAGERY_DAILY_LIMIT. 0 = off (images render when first opened).
+    imagery_prerender_per_run: int = 0
 
 
 @lru_cache
