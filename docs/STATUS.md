@@ -29,7 +29,7 @@ gantt
 | 1 First live data | 14 | 1 | #11 GitHub agent (owner: secret) |
 | 2 Forest + imagery | 4 | 2 | #12 imagery: built, needs one test with real CDSE credentials (owner); #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
-| 4 Hardening | 7 | 4 | #4 rest (Story contrast decision, tables ≤ 800 px, 3D marker keyboard access, screen reader), #19 rest (Copernicus credit, world outline source); #16, #17 blocked |
+| 4 Hardening | 7 | 4 | #4 rest (Story contrast decision, tables ≤ 800 px, 3D marker keyboard access, screen reader), #19 rest (world outline source: owner); #16, #17 blocked |
 | 5 In-product AI | 0 | 1 | #21 |
 
 ## What shipped (on `main`)
@@ -80,7 +80,7 @@ flowchart LR
   class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4 b
 ```
 
-Unblocked work left: the rest of #19 (Copernicus imagery credit in the attributions panel), the parts of #4 that
+Unblocked work left: the parts of #4 that
 need no decision (Planning tables at ≤ 800 px, keyboard access to 3D markers) and #21 (design only). The nightly
 agent runs out of work within a night or two unless some of these are decided.
 
@@ -122,6 +122,6 @@ quadrantChart
 - Story view: dimmed chapters fail AA contrast (the bulk of the remaining axe findings). Decision needed on #4.
   Heading order, table-row buttons and the search combobox are fixed (#39). Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - No real screen-reader test yet (#4).
-- Attributions: the panel on the Data sources view (#40) is built from stored licences. The Copernicus imagery credit
-  is shown under each thumbnail but not yet in the panel (#19).
+- Attributions: the panel on the Data sources view (#40) is built from stored licences and, in Connected mode,
+  credits cached Copernicus imagery with its data years (#46). Still open on #19: the source of the world map outline.
 - `iucn_status` stays empty by design (IUCN terms bar commercial use).

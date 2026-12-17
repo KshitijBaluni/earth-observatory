@@ -12,11 +12,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app import imagery
 from app.models import (
     Alert,
     DataSource,
     Evidence,
     HumanActivity,
+    ImageryAsset,
     Occurrence,
     Region,
     RestorationSite,
@@ -198,16 +200,55 @@ def attributions(request: Request, session: SessionDep, mode: Mode = "live") -> 
         out.append(
             {
                 "source": name,
+                "kind": "records",
                 "url": ds.url if ds else None,
                 "credit": adapter.attribution if adapter else DEMO_CREDIT if name == "demo" else None,
                 "records": sum(by_licence.values()),
-                "licences": [
-                    {"licence": k, "records": v}
-                    for k, v in sorted(by_licence.items(), key=lambda kv: (-kv[1], kv[0]))
-                ],
+                "licences": _licence_list(by_licence),
             }
         )
+    if mode == "live":  # imagery is only rendered for live alerts, never for demo ones
+        out.extend(_imagery_credits(session))
     return {"mode": mode, "sources": out}
+
+
+def _licence_list(by_licence: dict[str, int]) -> list[dict[str, Any]]:
+    return [
+        {"licence": k, "records": v} for k, v in sorted(by_licence.items(), key=lambda kv: (-kv[1], kv[0]))
+    ]
+
+
+def _imagery_credits(session: Session) -> list[dict[str, Any]]:
+    """One entry per imagery provider with cached images, its credit built from the stored attribution lines.
+
+    Copernicus asks for "Contains modified Copernicus Sentinel data [year]", so the credit lists the years of
+    every cached image. Images have no demo flag: they are only ever rendered for live alerts.
+    """
+    q = (
+        select(ImageryAsset.provider, ImageryAsset.licence, ImageryAsset.attribution, func.count())
+        .group_by(ImageryAsset.provider, ImageryAsset.licence, ImageryAsset.attribution)
+        .order_by(ImageryAsset.provider)
+    )
+    grouped: dict[str, tuple[dict[str, int], set[str]]] = {}
+    for provider, licence, attribution, n in session.execute(q):
+        by_licence, lines = grouped.setdefault(provider, ({}, set()))
+        key = licence or "Not recorded"
+        by_licence[key] = by_licence.get(key, 0) + n
+        if attribution:
+            lines.add(attribution)
+    out = []
+    for provider, (by_licence, lines) in grouped.items():
+        out.append(
+            {
+                "source": provider,
+                "kind": "imagery",
+                "url": imagery.PROVIDER_URL if provider == imagery.PROVIDER else None,
+                "credit": imagery.combined_attribution(lines),
+                "records": sum(by_licence.values()),
+                "licences": _licence_list(by_licence),
+            }
+        )
+    return out
 
 
 @router.get("/api/v1/{collection}")

@@ -44,6 +44,7 @@ KINDS: tuple[Kind, ...] = ("truecolor", "ndvi")
 PERIODS: tuple[Period, ...] = ("before", "after")
 
 PROVIDER = "Copernicus Data Space"
+PROVIDER_URL = "https://dataspace.copernicus.eu/"
 LICENCE = "Copernicus Sentinel data terms (free, incl. commercial use)"
 BEFORE_DAYS = 60
 AFTER_DAYS = 30
@@ -91,8 +92,21 @@ class Scene:
     cloud_pct: float | None
 
 
+CREDIT = "Contains modified Copernicus Sentinel data"
+
+
 def attribution(year: int) -> str:
-    return f"Contains modified Copernicus Sentinel data {year}"
+    return f"{CREDIT} {year}"
+
+
+def combined_attribution(lines: set[str]) -> str | None:
+    """One credit for several stored lines: "Contains modified Copernicus Sentinel data 2025, 2026".
+
+    Lines not in the `attribution(year)` form are kept as they are, after the combined one.
+    """
+    years = sorted({a.split()[-1] for a in lines if a.startswith(CREDIT + " ") and a.split()[-1].isdigit()})
+    other = sorted(a for a in lines if a not in {attribution(int(y)) for y in years})
+    return "; ".join(([f"{CREDIT} {', '.join(years)}"] if years else []) + other) or None
 
 
 def configured(settings: Settings) -> bool:
