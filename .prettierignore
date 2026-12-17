@@ -1,2 +1,5 @@
 # One 192 KB SVG path string, never edited by hand.
 frontend/js/data/world.js
+
+# Vendored third-party files (three.js, Inter), never edited by hand.
+frontend/vendor/
