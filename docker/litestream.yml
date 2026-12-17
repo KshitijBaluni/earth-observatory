@@ -1,0 +1,16 @@
+# Litestream: continuous backup of the SQLite database to an S3-compatible bucket (issue #18).
+# Used by the `litestream` and `restore` services in compose.yaml (profile `backup`).
+# Values come from the server .env (never committed). Litestream expands ${VAR} in this file.
+#   LITESTREAM_REPLICA_URL        e.g. s3://my-bucket/earth-observatory/earth.db?endpoint=https://s3.example.com&region=eu-central
+#   LITESTREAM_ACCESS_KEY_ID      bucket access key (Litestream maps it to AWS_ACCESS_KEY_ID)
+#   LITESTREAM_SECRET_ACCESS_KEY  bucket secret key
+# Restore steps: docs/BACKUPS.md.
+dbs:
+  - path: /data/earth.db
+    replica:
+      url: ${LITESTREAM_REPLICA_URL}
+
+# Daily full snapshot, kept 7 days: any point in the last 7 days can be restored.
+snapshot:
+  interval: 24h
+  retention: 168h

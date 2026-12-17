@@ -94,7 +94,6 @@ quadrantChart
   quadrant-3 Watch
   quadrant-4 Reduce
   R1: [0.88, 0.78]
-  R2: [0.9, 0.55]
   R4: [0.38, 0.8]
   R5: [0.68, 0.62]
   R6: [0.22, 0.93]
@@ -107,7 +106,7 @@ quadrantChart
 | # | Risk | Likelihood | Impact | Mitigation | Track |
 |---|---|---|---|---|---|
 | R1 | **No server.** Ingest runs only by hand on the owner's machine; Connected mode isn't public; data goes stale. | High | High | Choose a VPS; deploy with `compose.yaml` (worker included). | #16 |
-| R2 | **`docker compose up` fails on `main`.** `env_file` is a mapping; the Compose spec schema rejects it for `api` and `worker` (checked 2026-12-16). CI only builds the image, so it wasn't caught. | Certain | Medium | Fix is in #34. Add a `docker compose config` step to CI. | #34 |
+| R2 | ✅ **Resolved 2026-12-17** (#34). `env_file` on `main` was a mapping that the Compose spec rejects, so `docker compose up` failed. CI only built the image, so it wasn't caught. | — | — | Fixed. Still worth adding a `docker compose config` step to CI. | #34 |
 | R3 | ✅ **Resolved 2026-12-16.** `main` had no branch protection. Now protected for everyone, admins included: PR required (0 approvals), the 4 CI checks must pass, no force-push or deletion. New required CI jobs must be added to the protection by hand. | — | — | Done. | — |
 | R4 | **Public repo, unattended agent.** Anyone can comment on issues the nightly agent reads (prompt injection). No connectors are attached, which limits the damage. | Medium | High | Tell the agent to act only on the owner's comments. Branch protection (R3) stops it reaching `main` without a PR. | — |
 | R5 | **Integrations never run for real.** CDSE imagery (#32, #33) and S3 backups (#34) were tested against mocks only; the agent's sandbox can't reach those hosts. | High | Medium | One manual test with real credentials before merge or right after. | #32–#34 |
@@ -119,7 +118,6 @@ quadrantChart
 
 ## Known issues
 
-- `docker compose up` fails on `main` (R2); fixed in #34.
 - Story view: dimmed chapters fail AA contrast (87 of 91 remaining axe findings), plus 4 heading-order findings.
   Decision needed on #4. Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - No real screen-reader test yet (#4).

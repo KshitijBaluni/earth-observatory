@@ -117,7 +117,7 @@ before deleting the merged branch, or GitHub closes the child.
 | Quality | `pytest`, `ruff`, `mypy` (optional), `respx` to mock source APIs | Tests never hit real APIs. |
 | Packaging | `uv` + `pyproject.toml` | Fast, reproducible installs in Docker. |
 | Deploy | Docker Compose: `api`, `worker`, `caddy` (HTTPS) on one small VM | Running in minutes on any VM. |
-| Backups | Litestream → S3-compatible bucket | Continuous SQLite backups. |
+| Backups | Litestream 0.5 → S3-compatible bucket (compose profile `backup`) ✅ | Continuous SQLite backups, 7 days of point-in-time restore. Runbook: [BACKUPS.md](BACKUPS.md). |
 | CI/CD | GitHub Actions: lint + test, build image → GHCR, deploy | Pages keeps hosting the static demo. |
 
 SQLite limit: one writer and one host. Fine for this scale. Move to Postgres + PostGIS when there are multiple instances, heavy spatial queries, or many concurrent writers.
@@ -237,6 +237,7 @@ docker compose up -d --build
 - `api`: Uvicorn, serves `/api` and `frontend/`.
 - `worker`: same image, runs `python -m app.jobs.scheduler`.
 - `caddy`: HTTPS and reverse proxy to `api`.
+- `litestream` + `restore` (profile `backup`): `restore` runs once before `api` and restores `/data/earth.db` from the bucket only when the file is missing; `litestream` then replicates it continuously. Both run as the app's uid (10001) so restored files stay writable. Opt-in, because it needs a bucket and credentials in `.env`. Steps and restore drill: [BACKUPS.md](BACKUPS.md).
 - Volumes: `data/` (SQLite + image cache). Secrets come from `.env` on the server.
 - POC target: one small VPS in the EU (e.g. Hetzner), 2 vCPU / 4 GB. Same `compose.yaml` runs locally and on the server.
 - GitHub cannot host the API: Pages is static only and Actions runners are not servers. Pages keeps serving the static demo.
@@ -250,9 +251,9 @@ docker compose up -d --build
 |---|---|---|
 | 0 Scaffold | FastAPI, SQLite, Alembic, Compose, demo seed, UI reads `/api`, Pages fallback | ✅ done |
 | 1 First live data | FIRMS ✅, GBIF ✅, Connected mode ✅, source status ✅, frontend split #3 ✅ | GitHub agent #11 waits on owner |
-| 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12: imagery API ✅ (#32), scene metadata in #33, record panel next; #2 blocked |
+| 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12: imagery API ✅, scene metadata ✅, record panel next; #2 blocked |
 | 3 Context layers | PDOK #13, Mangrove Watch #14, restoration NDVI #15 | all blocked on owner (licence, network, data) |
-| 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 in PR #34; #4 first pass ✅; #16, #17 blocked |
+| 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 backups ✅ (profile `backup`; bucket still to choose); #4 first pass ✅; #16, #17 blocked |
 | 5 In-product AI | evidence summaries, alert triage #21 | not started |
 
 Notes on what is built: the live bootstrap carries alerts from the last 7 days and species records from the last
@@ -283,6 +284,7 @@ For example summarising an alert's evidence or triaging new alerts. Built on the
 | Topic | Decision | Date |
 |---|---|---|
 | Hosting (POC) | Docker Compose on one small EU VPS. Fly.io as fallback. Pages stays for the static demo. | 2026-12-15 |
+| Backups | Litestream as a sidecar container sharing the data volume (not inside the app image), opt-in compose profile. Auto-restore only into an empty volume; point-in-time restores are manual. Imagery cache not backed up (re-renderable). | 2026-12-16 |
 | AI agents | Yes. Start with Claude Code in GitHub Actions for code and site work. In-product agents later. | 2026-12-15 |
 | Frontend split (#3) | No build step. Classic `<script>` files in a fixed order sharing one global scope (PR A); Prettier as a dev-only formatter with a CI check (PR B). ES modules or a framework only via a separate proposal. | 2026-12-15 |
 | Imagery for demo alerts | None. Real satellite images next to simulated alerts would suggest they were observed. | 2026-12-16 |
@@ -300,3 +302,4 @@ Tracked with `needs-owner` issues; summary and risks in [STATUS.md](STATUS.md).
 - Licences: GFW integrated-alert components (#2), PDOK datasets (#13), Mangrove Watch (#14).
 - Source of real restoration sites (#15); sign-in method (#17); backup bucket provider (#34).
 - Budget for paid Sentinel Hub once the free quota is outgrown.
+- Which S3-compatible bucket provider holds the backups (ideally the same region as the VPS, a different provider or account from the server).

@@ -30,7 +30,7 @@ With Docker (API + worker):
 docker compose up --build
 ```
 
-Known issue: on `main` this currently fails Compose validation (`env_file`); the fix is in PR #34. See [docs/STATUS.md](docs/STATUS.md#known-issues).
+On a server, add `--profile prod` for HTTPS (Caddy) and `--profile backup` for continuous SQLite backups to an S3-compatible bucket ([docs/BACKUPS.md](docs/BACKUPS.md)).
 
 Without Docker (needs [uv](https://docs.astral.sh/uv/)):
 
@@ -61,7 +61,7 @@ https://kshitijbaluni.github.io/earth-observatory/ (redeploys on every push to `
 
 ## Stack
 
-FastAPI + SQLite (SQLAlchemy, Alembic), a scheduled ingest worker (APScheduler), Docker Compose (`api`, `worker`, optional `caddy` for HTTPS). The UI in `frontend/` (plain HTML, CSS and ordered scripts, no build step) reads from the API and falls back to its built-in demo data when no backend is present (GitHub Pages). Details, data model and API: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+FastAPI + SQLite (SQLAlchemy, Alembic), a scheduled ingest worker (APScheduler), Docker Compose (`api`, `worker`, optional `caddy` for HTTPS and `litestream` for backups). The UI in `frontend/` (plain HTML, CSS and ordered scripts, no build step) reads from the API and falls back to its built-in demo data when no backend is present (GitHub Pages). Details, data model and API: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Contribute
 
