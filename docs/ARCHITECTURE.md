@@ -110,14 +110,14 @@ before deleting the merged branch, or GitHub closes the child.
 | Geo | Store `lat`, `lon`, `bbox` and GeoJSON text; Shapely for geometry ops | Avoids SpatiaLite setup in v1. |
 | HTTP clients | `httpx` (async) + `tenacity` retries | One client per source, rate-limit aware. |
 | Scheduled ingest | APScheduler in a separate `worker` process | No Redis/Celery needed for v1. |
-| Imagery | `sentinelhub` (Copernicus Data Space), `pystac-client` | Rendered thumbnails/NDVI via Process API; scene search via STAC. |
+| Imagery | CDSE Sentinel Hub Process and Catalog (STAC) APIs via `httpx` (`app/imagery.py`) | Rendered thumbnails/NDVI via Process API; scene search via the Catalog API. Plain `httpx` rather than `sentinelhub-py` (which uses `requests`), so tests mock it with `httpx.MockTransport` like the source adapters. |
 | Image cache | PNG/COG files on a Docker volume, path stored in DB | Never put image blobs in SQLite. |
 | Frontend | Existing UI, served by FastAPI; inline arrays replaced by `fetch('/api/...')` | No rewrite. Split into ordered classic scripts, no build step (issue #3). |
 | Config | `pydantic-settings`, `.env` (git-ignored), `.env.example` committed | All keys server-side only. |
 | Quality | `pytest`, `ruff`, `mypy` (optional), `respx` to mock source APIs | Tests never hit real APIs. |
 | Packaging | `uv` + `pyproject.toml` | Fast, reproducible installs in Docker. |
 | Deploy | Docker Compose: `api`, `worker`, `caddy` (HTTPS) on one small VM | Running in minutes on any VM. |
-| Backups | Litestream → S3-compatible bucket | Continuous SQLite backups. |
+| Backups | Litestream 0.5 → S3-compatible bucket (compose profile `backup`) ✅ | Continuous SQLite backups, 7 days of point-in-time restore. Runbook: [BACKUPS.md](BACKUPS.md). |
 | CI/CD | GitHub Actions: lint + test, build image → GHCR, deploy | Pages keeps hosting the static demo. |
 
 SQLite limit: one writer and one host. Fine for this scale. Move to Postgres + PostGIS when there are multiple instances, heavy spatial queries, or many concurrent writers.
@@ -180,7 +180,7 @@ Every row keeps `source`, `external_id`, `fetched_at`, `licence`, `is_demo`. `(s
 - `human_activity`: name, reference, obligation, open_questions, geometry
 - `occurrence`: species, iucn_status, basis, observed_at, lat, lon
 - `evidence`: category, link_type, link_id, org, url, method, confidence, status, reviewer, notes, version
-- `imagery_asset`: alert_id or site_id, provider, scene_id, captured_at, cloud_pct, file_path
+- `imagery_asset`: record_id (alert or site), provider, kind (truecolor/ndvi), period (before/after), window_from, window_to, licence, attribution, scene_id, captured_at, cloud_pct, file_path. Unique on (record_id, kind, period).
 - `source_run`: source, started_at, finished_at, rows_added, error (ingest log, shown on the Data sources view)
 
 ## API (read-only for the UI)
@@ -192,8 +192,12 @@ GET  /api/v1/{alerts|restoration|human-activity|biodiversity|evidence}?mode=&reg
 GET  /api/v1/{collection}/{id}                                                                         (phase 0)
 GET  /api/v1/sources                            # state, configured, interval, last run (UTC)    (phase 1 ✅)
 GET  /api/v1/alerts?category=&since=&bbox=      # extra filters                                   (phase 1)
-GET  /api/v1/attributions?mode=demo|live      # credits + stored licence counts per source     (phase 4, #19)
-GET  /api/v1/imagery/{alert_id}                 # cached thumbnail, renders on first request      (phase 2, PR #32)
+GET  /api/v1/attributions?mode=demo|live      # credits + stored licence counts per source     (phase 4 ✅, #19)
+GET  /api/v1/imagery/{alert_id}                 # the 4 thumbnails, windows, scenes, attribution  (phase 2 ✅)
+GET  /api/v1/imagery/{alert_id}/{truecolor|ndvi}/{before|after}.png
+                                                 # PNG; renders on first request, then cached;    (phase 2 ✅)
+                                                 # live alerts only; 503 if CDSE unset, 429 over daily cap;
+                                                 # 404 if the Catalog finds no scene in the window
 POST /api/v1/admin/ingest/{source}              # Bearer ADMIN_TOKEN; runs in background, 202;   (phase 1 ✅)
                                                  # 409 if running or not configured; off if unset
 ```
@@ -207,7 +211,7 @@ POST /api/v1/admin/ingest/{source}              # Bearer ADMIN_TOKEN; runs in ba
 | 1 ✅ | NASA FIRMS | Active fire detections | Free `MAP_KEY`. `GET /api/area/csv/{KEY}/{SOURCE}/{bbox}/{days}` | Built: `app/sources/firms.py`. VIIRS NOAA-20 + NOAA-21 (Suomi NPP NRT stopped 2026-11-02), 2-day window every 3 h = 20 transactions per run (limit 5,000 / 10 min). Key is in the URL path: httpx request logging is silenced and errors are redacted. Forces IPv4 (FIRMS IPv6 times out on some networks). |
 | 2 ✅ | GBIF | Species occurrences | No key for reads. `api.gbif.org/v1/occurrence/search` | Built: `app/sources/gbif.py`. Daily, last 30 days in 7-day windows newest first (results come oldest first), max 600 records / 6 requests per region, retries 429/5xx. Only CC0 1.0 and CC BY 4.0, checked again per record; licence and rights holder stored and shown with each live record. Not stored: GBIF's IUCN category (IUCN terms) and observer names (personal data). Invasive is unknown unless the record says so. |
 | 3 | Global Forest Watch Data API | Integrated deforestation alerts, tree-cover loss | API key, `x-api-key` header. `POST /dataset/gfw_integrated_alerts/latest/query/json` with SQL + geometry | Confidence low/nominal/high maps to ours. Integrated alerts listed as CC BY 4.0 (RADD confirmed CC BY 4.0); confirm GLAD-L/GLAD-S2 terms before launch. |
-| 4 | Copernicus Data Space (Sentinel-1/2) | Imagery, NDVI, water indices | Free account → OAuth client (client credentials). `sentinelhub-py` with CDSE base URL `sh.dataspace.copernicus.eu` and CDSE token URL | Default sentinelhub-py URLs do not work for CDSE: set both. Sentinel data is free for commercial use with credit. The free processing quota is capped; production volume moves to paid Sentinel Hub (CREODIAS). |
+| 4 (backend ✅) | Copernicus Data Space (Sentinel-1/2) | Imagery, NDVI, water indices | Free account → OAuth client (client credentials). Process API at `sh.dataspace.copernicus.eu` with the CDSE token URL | Built: `app/imagery.py`, `app/api/imagery.py`. Sentinel-2 L2A, least-cloudy scene (≤ 60 % cloud) in 60 days before / up to 30 days after the alert date, 256 px ≈ 2.8 km square. Before each render the CDSE Catalog API picks the main scene (least cloudy, ties most recent) and stores its id, capture time and cloud %; no scene means no render, and a Catalog failure still renders without metadata. Rendered on first request, cached on the data volume (`IMAGERY_DIR`), capped by `IMAGERY_DAILY_LIMIT` (default 200/day). Optional worker pre-render (`app/jobs/prerender.py`, off by default): with `IMAGERY_PRERENDER_PER_RUN` > 0, each hourly run renders that many true-colour thumbnails of live alerts from the last 7 days (highest confidence, then newest; "after" only once the alert is 5 days old, since cached images are never re-rendered), and never uses more than half the daily limit, so on-demand views keep the rest. NDVI is never pre-rendered. Live alerts only. Not yet shown in the UI. Default sentinelhub-py URLs do not work for CDSE: both are settings (`CDSE_BASE_URL`, `CDSE_TOKEN_URL`). Sentinel data is free for commercial use with credit. The free processing quota is capped; production volume moves to paid Sentinel Hub (CREODIAS). |
 | 5 | PDOK (NL) | Boundaries, land use | No key. OGC API / WFS | Mostly CC0 / CC BY. |
 | 6 | Global Mangrove Watch | Mangrove extent | Public API | Check dataset licence. |
 | excluded | IUCN Red List | Threat status | Token | Terms bar commercial use without a licence. Not used unless one is bought. Keep the `iucn_status` field empty until then. |
@@ -237,6 +241,7 @@ docker compose up -d --build
 - `api`: Uvicorn, serves `/api` and `frontend/`.
 - `worker`: same image, runs `python -m app.jobs.scheduler`.
 - `caddy`: HTTPS and reverse proxy to `api`.
+- `litestream` + `restore` (profile `backup`): `restore` runs once before `api` and restores `/data/earth.db` from the bucket only when the file is missing; `litestream` then replicates it continuously. Both run as the app's uid (10001) so restored files stay writable. Opt-in, because it needs a bucket and credentials in `.env`. Steps and restore drill: [BACKUPS.md](BACKUPS.md).
 - Volumes: `data/` (SQLite + image cache). Secrets come from `.env` on the server.
 - POC target: one small VPS in the EU (e.g. Hetzner), 2 vCPU / 4 GB. Same `compose.yaml` runs locally and on the server.
 - GitHub cannot host the API: Pages is static only and Actions runners are not servers. Pages keeps serving the static demo.
@@ -250,9 +255,9 @@ docker compose up -d --build
 |---|---|---|
 | 0 Scaffold | FastAPI, SQLite, Alembic, Compose, demo seed, UI reads `/api`, Pages fallback | ✅ done |
 | 1 First live data | FIRMS ✅, GBIF ✅, Connected mode ✅, source status ✅, frontend split #3 ✅ | GitHub agent #11 waits on owner |
-| 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12 parts 1–2 in PRs #32, #33; #2 blocked |
+| 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12: imagery API ✅, scene metadata ✅, record panel next; #2 blocked |
 | 3 Context layers | PDOK #13, Mangrove Watch #14, restoration NDVI #15 | all blocked on owner (licence, network, data) |
-| 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 in PR #34; #4 first pass ✅; #16, #17 blocked |
+| 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 backups ✅ (profile `backup`; bucket still to choose); #4 first pass ✅; #16, #17 blocked |
 | 5 In-product AI | evidence summaries, alert triage #21 | not started |
 
 Notes on what is built: the live bootstrap carries alerts from the last 7 days and species records from the last
@@ -283,8 +288,10 @@ For example summarising an alert's evidence or triaging new alerts. Built on the
 | Topic | Decision | Date |
 |---|---|---|
 | Hosting (POC) | Docker Compose on one small EU VPS. Fly.io as fallback. Pages stays for the static demo. | 2026-12-15 |
+| Backups | Litestream as a sidecar container sharing the data volume (not inside the app image), opt-in compose profile. Auto-restore only into an empty volume; point-in-time restores are manual. Imagery cache not backed up (re-renderable). | 2026-12-16 |
 | AI agents | Yes. Start with Claude Code in GitHub Actions for code and site work. In-product agents later. | 2026-12-15 |
 | Frontend split (#3) | No build step. Classic `<script>` files in a fixed order sharing one global scope (PR A); Prettier as a dev-only formatter with a CI check (PR B). ES modules or a framework only via a separate proposal. | 2026-12-15 |
+| Imagery for demo alerts | None. Real satellite images next to simulated alerts would suggest they were observed. | 2026-12-16 |
 | Nightly agent | A Claude Code cloud scheduled task runs at 02:00–06:00 IST, one PR per run, in milestone order. It skips `needs-owner` issues, writes a `Nightly report` issue, never merges. No connectors attached. | 2026-12-15 |
 | Branch protection | `main`: PR required (0 approvals), checks backend, demo-data-in-sync, frontend-format, docker; applies to admins; no force-push or deletion. Strict up-to-date off, so stacked PRs merge without rebasing. | 2026-12-16 |
 | Accessibility | WCAG 2.1 AA. First pass merged (#35); details in `docs/ACCESSIBILITY.md`. | 2026-12-16 |
@@ -299,3 +306,4 @@ Tracked with `needs-owner` issues; summary and risks in [STATUS.md](STATUS.md).
 - Licences: GFW integrated-alert components (#2), PDOK datasets (#13), Mangrove Watch (#14).
 - Source of real restoration sites (#15); sign-in method (#17); backup bucket provider (#34).
 - Budget for paid Sentinel Hub once the free quota is outgrown.
+- Which S3-compatible bucket provider holds the backups (ideally the same region as the VPS, a different provider or account from the server).
