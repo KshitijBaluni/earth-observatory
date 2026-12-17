@@ -21,6 +21,14 @@
 - `cd backend && uv run pytest && uv run ruff check . && uv run ruff format --check .` before every PR
 - Frontend formatting: `npm ci` once, then `npm run format` (Prettier 3, width 110) after editing `frontend/`. CI runs `npm run format:check`. Prettier is dev-only; there is still no build step. `js/data/world.js` is excluded.
 
+## Agents, skills, prompts
+Shared with GitHub Copilot under `.github/`; `.claude/agents` and `.claude/skills` are symlinks to them.
+- Before a task, read the `.github/instructions/*.instructions.md` whose `applyTo` matches the files you touch.
+- Follow the matching skill: `add-source-adapter`, `schema-migration`, `frontend-change-checklist`, `sync-demo-data`.
+- Agents: `backend-agent`, `frontend-agent`, `ingestion-agent`, `release-agent` (pre-PR checks), `pr-review-agent` (read-only review).
+- `.github/prompts/*.prompt.md` are Copilot Chat `/name` prompts; their steps match the skills.
+- When a rule changes, update `CLAUDE.md` and these files in the same PR.
+
 ## Rules
 - Keep demo-data labelling visible (banner, mode toggle, "Demo"/"Illustrative" source fields).
 - Indicators are not proof of legal violations or certified restoration. Never word UI or docs as if they were.
