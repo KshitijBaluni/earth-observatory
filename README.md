@@ -6,7 +6,7 @@ Environmental intelligence web app: nature and ecosystem alerts, restoration tra
 
 Live demo (static, demo data only): https://kshitijbaluni.github.io/earth-observatory/
 
-Phases 0 and 1 are built (except the GitHub agent): FastAPI + SQLite backend, two live sources, source status, split frontend. Phase 2 imagery is in review.
+Phases 0 and 1 are built (except the GitHub agent): FastAPI + SQLite backend, two live sources, source status, split frontend. Phase 2 imagery is built: live alerts show Copernicus Sentinel-2 before/after thumbnails when the server has a CDSE client (not yet tried with real credentials).
 
 - Architecture and diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Progress, open PRs, risks and known issues: [docs/STATUS.md](docs/STATUS.md)
@@ -71,12 +71,12 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Us
 
 0. ✅ Scaffold: FastAPI, SQLite, Docker Compose. The UI reads from `/api`. Demo looks identical.
 1. First live data: NASA FIRMS fires and GBIF species records (✅ ingesting), live records in Connected mode (✅).
-2. Global Forest Watch alerts and Copernicus Sentinel imagery per alert (imagery API ✅, shown in the UI next).
+2. Global Forest Watch alerts and Copernicus Sentinel imagery per alert (imagery ✅ in the record panel; Global Forest Watch waits on a licence check, #2).
 3. Context layers: PDOK, Global Mangrove Watch, restoration vegetation trends.
-4. Hardening: collaborator login, backups, deploy pipeline, attributions page.
+4. Hardening: collaborator login, backups (✅), deploy pipeline, attributions panel (✅).
 5. AI features in the product (evidence summaries, alert triage).
 
-Also: frontend split and formatting ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), ✅), accessibility ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4), first pass ✅), vendor CDN dependencies ([#20](https://github.com/KshitijBaluni/earth-observatory/issues/20), PR open).
+Also: frontend split and formatting ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), ✅), accessibility ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4), two passes ✅), vendor CDN dependencies ([#20](https://github.com/KshitijBaluni/earth-observatory/issues/20), ✅).
 
 ## Data and licensing
 

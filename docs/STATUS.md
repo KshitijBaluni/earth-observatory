@@ -1,6 +1,6 @@
 # Status, risks and issues
 
-Snapshot: **2026-12-16**, `main` at `ec17403`. Design and diagrams of the system: [ARCHITECTURE.md](ARCHITECTURE.md).
+Snapshot: **2026-12-18**, `main` at `17405b5`. Design and diagrams of the system: [ARCHITECTURE.md](ARCHITECTURE.md).
 Update this file when a phase, risk or blocker changes. Nightly progress is in the `Nightly report` issues.
 
 ## Progress
@@ -26,10 +26,10 @@ gantt
 | Phase | Closed | Open | Left to do |
 |---|---|---|---|
 | 0 Scaffold | 2 | 0 | — |
-| 1 First live data | 13 | 1 | #11 GitHub agent (owner: secret) |
-| 2 Forest + imagery | 0 | 4 | #12 imagery (PRs #32, #33, #37), #2 GFW (blocked) |
+| 1 First live data | 14 | 1 | #11 GitHub agent (owner: secret) |
+| 2 Forest + imagery | 4 | 2 | #12 imagery: built, needs one test with real CDSE credentials (owner); #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
-| 4 Hardening | 1 | 7 | #18 backups (PR #34), #4 second pass (open PR), #19 attributions (open PR), #20 vendoring (open PR); #16, #17 blocked |
+| 4 Hardening | 7 | 4 | #4 rest (Story contrast decision, tables ≤ 800 px, 3D marker keyboard access, screen reader), #19 rest (Copernicus credit, world outline source); #16, #17 blocked |
 | 5 In-product AI | 0 | 1 | #21 |
 
 ## What shipped (on `main`)
@@ -43,27 +43,21 @@ gantt
 | #27 | README screenshots and globe GIF |
 | #28, #30 | `index.html` split into `css/` + 10 ordered `js/` files; Prettier + CI check (closes #3) |
 | #35 | Accessibility first pass: AA contrast tokens, skip link, focus handling (#4 continues) |
+| #36 | Architecture diagrams and this status page |
+| #32, #33 | Sentinel-2 before/after thumbnails + NDVI per live alert (CDSE Process API), scene id / date / cloud % from the Catalog |
+| #34 | Litestream backups (compose profile `backup`), restore on empty volume; fixed compose `env_file` (closes #18) |
+| #37 | Thumbnails in the record panel for live alerts; NDVI on click |
+| #39 | Accessibility second pass: heading order, row buttons, search combobox (#4 continues) |
+| #40 | Attributions panel on Data sources, built from stored licences (#19 continues) |
+| #41 | three.js and Inter served from `frontend/vendor/`, no CDN (closes #20) |
+| #42 | Optional worker pre-render of true-colour thumbnails (off by default) |
+| #43 | Shared Copilot / Claude Code agents, instructions, skills and prompts under `.github/` |
 
 Live demo (static, demo data): https://kshitijbaluni.github.io/earth-observatory/
 
 ## Open PRs
 
-```mermaid
-flowchart RL
-  P34["#34 Litestream backups<br/>closes #18 · fixes compose env_file"] --> P33["#33 Sentinel-2 scene metadata<br/>#12 part 2"] --> P32["#32 Sentinel-2 thumbnails + NDVI<br/>#12 part 1 · migration 0003"] --> M[main]
-  P37["#37 thumbnails in the record panel<br/>#12 part 3 · frontend only"] --> M
-  P39["#39 accessibility second pass<br/>#4"] --> P37
-  P40["#40 attributions panel<br/>#19"] --> P39
-  P41["#41 vendor three.js + Inter<br/>closes #20"] --> P40
-  classDef pr fill:#fff3cd,stroke:#b7791f,color:#111
-  class P32,P33,P34,P37,P39,P40,P41 pr
-```
-
-All CI green and mergeable. Merge bottom-up (#32 → #33 → #34). #34 only shares docs, `.env.example` and `ci.yml`
-with the imagery PRs; if #32 is rejected, #34 needs a rebase onto `main`. #37 is based on `main` and shares no
-files with #32–#34; it shows images once #32 and #33 are merged, so merge it after them.
-#39 → #40 → #41 are stacked on #37 (shared `index.html`, `views.js`, docs): merge in that order, retargeting
-each child to `main` before deleting the merged branch.
+None: everything up to #43 is merged. Tonight's PRs are listed in the `Nightly report` issue.
 
 ## Blocked on the owner
 
@@ -79,15 +73,16 @@ flowchart LR
   L --> I2["#2 GFW alerts"] & I13["#13 PDOK"] & I14["#14 Mangrove Watch"]
   N --> I2 & I13 & I14
   V --> I16["#16 deploy pipeline"]
-  K --> I11["#11 GitHub agent"] & P32x["#32/#33 CDSE OAuth client"] & P34x["#34 bucket keys"]
+  K --> I11["#11 GitHub agent"] & P32x["#12 CDSE OAuth client<br/>(real test)"] & P34x["Backup bucket + keys (#34)"]
   C --> I15["#15 real restoration sites"] & I17["#17 sign-in method"] & A4["#4 Story dimmed chapters"]
   I16 --> LIVE[Public Connected mode<br/>+ scheduled ingest]
   classDef b fill:#f8d7da,stroke:#c62828,color:#111
   class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4 b
 ```
 
-Only the rest of #4, the rest of #19 and #12 part 4 (optional worker pre-rendering) are unblocked, so
-the nightly agent will run out of work within a night or two unless some of these are decided.
+Unblocked work left: the rest of #19 (Copernicus imagery credit in the attributions panel), the parts of #4 that
+need no decision (Planning tables at ≤ 800 px, keyboard access to 3D markers) and #21 (design only). The nightly
+agent runs out of work within a night or two unless some of these are decided.
 
 ## Risks
 
@@ -115,10 +110,10 @@ quadrantChart
 | R2 | ✅ **Resolved 2026-12-17** (#34). `env_file` on `main` was a mapping that the Compose spec rejects, so `docker compose up` failed. CI only built the image, so it wasn't caught. | — | — | Fixed. Still worth adding a `docker compose config` step to CI. | #34 |
 | R3 | ✅ **Resolved 2026-12-16.** `main` had no branch protection. Now protected for everyone, admins included: PR required (0 approvals), the 4 CI checks must pass, no force-push or deletion. New required CI jobs must be added to the protection by hand. | — | — | Done. | — |
 | R4 | **Public repo, unattended agent.** Anyone can comment on issues the nightly agent reads (prompt injection). No connectors are attached, which limits the damage. | Medium | High | Tell the agent to act only on the owner's comments. Branch protection (R3) stops it reaching `main` without a PR. | — |
-| R5 | **Integrations never run for real.** CDSE imagery (#32, #33) and S3 backups (#34) were tested against mocks only; the agent's sandbox can't reach those hosts. | High | Medium | One manual test with real credentials before merge or right after. | #32–#34 |
+| R5 | **Integrations never run for real.** CDSE imagery (#32, #33, #42, now on `main`) and S3 backups (#34) were tested against mocks only; the agent's sandbox can't reach those hosts. | High | Medium | One manual test with real credentials: check one live alert's thumbnails against its location. | #12, #34 |
 | R6 | **Licences not confirmed** for GFW components, PDOK datasets, Mangrove Watch; CDSE terms page wasn't readable from the sandbox. Commercial use depends on it. | Medium | Very high | Owner checks the official terms and records them on each issue. | #2, #13, #14 |
-| R7 | **No backups on `main`.** SQLite on one volume; losing it loses ingest history. | Low (no server yet) | High | Merge #34 and pick a bucket before the first deploy. | #18 |
-| R8 | **Imagery spends free CDSE quota** on a public endpoint. | Medium | Medium | Daily cap `IMAGERY_DAILY_LIMIT=200`; demo alerts never render. | #32 |
+| R7 | **Backups not switched on.** Litestream is on `main` (#34) but no bucket is chosen, so SQLite lives on one volume. | Low (no server yet) | High | Pick a bucket and add its keys before the first deploy. | #34 |
+| R8 | **Imagery spends free CDSE quota** on a public endpoint. | Medium | Medium | Daily cap `IMAGERY_DAILY_LIMIT`; demo alerts never render; NDVI only on click; pre-render off by default and capped at half the daily limit. | #12 |
 | R9 | ✅ **Resolved 2026-12-17** (#41). three.js and Inter are served from `frontend/vendor/`; no CDN or Google Fonts requests. | — | — | Done. A test fails if a CDN link returns. | #20 |
 | R10 | **Agent work queue empty.** 7 issues wait on the owner. | High | Low | Decide the blockers above. | `needs-owner` |
 
@@ -127,6 +122,6 @@ quadrantChart
 - Story view: dimmed chapters fail AA contrast (the bulk of the remaining axe findings). Decision needed on #4.
   Heading order, table-row buttons and the search combobox are fixed (#39). Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - No real screen-reader test yet (#4).
-- Attributions: the #19 PR adds a panel on the Data sources view, built from stored licences. Copernicus imagery
-  credits join it once #32/#33 merge (imagery is not a record table yet).
+- Attributions: the panel on the Data sources view (#40) is built from stored licences. The Copernicus imagery credit
+  is shown under each thumbnail but not yet in the panel (#19).
 - `iucn_status` stays empty by design (IUCN terms bar commercial use).
