@@ -46,7 +46,7 @@ Add the instance to `ADAPTERS` in `backend/app/sources/__init__.py`.
 
 ## 4. Credentials
 If the provider needs an API key: add the env var *name* (not a value) to
-`backend/.env.example`, and document what it's for in `docs/ARCHITECTURE.md`. Never let a
+`.env.example`, and document what it's for in `docs/ARCHITECTURE.md`. Never let a
 key reach `frontend/`.
 
 ## 5. Test it without calling the real API
