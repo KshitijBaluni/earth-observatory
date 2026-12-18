@@ -153,13 +153,13 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
     w = 6002116;
   return {
     globeView: function () {
-      return `<div class="gv" id="gv"><canvas id="gc"></canvas>\n<div class="gld" id="gld">Building 3D globe…</div>\n<div class="gtl"><div class="gchips" id="gregs">${Object.entries(
+      return `<div class="gv" id="gv"><canvas id="gc"></canvas>\n<div class="gld" id="gld">Building 3D globe…</div>\n<div class="gtop"><div class="gtl"><div class="gchips" id="gregs">${Object.entries(
         R,
       )
         .map(([t, e]) => `<button class="gchip" data-k="${t}">${e[1]}</button>`)
         .join(
           "",
-        )}</div></div>\n<div class="gtr" id="glay"><button class="gchip on" data-l="al" aria-pressed="true"><i style="background:var(--am)"></i>Alerts</button><button class="gchip on" data-l="re" aria-pressed="true"><i style="background:var(--gr)"></i>Restoration</button><button class="gchip on" data-l="hu" aria-pressed="true"><i style="background:var(--rd)"></i>Human impact</button><button class="gchip on" data-l="bi" aria-pressed="true"><i style="background:var(--bl)"></i>Biodiversity</button><button class="gchip on" data-l="cl" aria-pressed="true">Clouds</button><button class="gchip${RM() ? "" : " on"}" data-l="spin" aria-pressed="${!RM()}">Auto-rotate</button></div>\n<div class="glbls" id="glbls">${Object.entries(
+        )}</div></div>\n<div class="gtr" id="glay"><button class="gchip on" data-l="al" aria-pressed="true"><i style="background:var(--am)"></i>Alerts</button><button class="gchip on" data-l="re" aria-pressed="true"><i style="background:var(--gr)"></i>Restoration</button><button class="gchip on" data-l="hu" aria-pressed="true"><i style="background:var(--rd)"></i>Human impact</button><button class="gchip on" data-l="bi" aria-pressed="true"><i style="background:var(--bl)"></i>Biodiversity</button><button class="gchip on" data-l="cl" aria-pressed="true">Clouds</button><button class="gchip${RM() ? "" : " on"}" data-l="spin" aria-pressed="${!RM()}">Auto-rotate</button></div></div>\n<div class="glbls" id="glbls">${Object.entries(
         R,
       )
         .map(([t, e]) => `<button class="glb" data-k="${t}">${e[1]}</button>`)

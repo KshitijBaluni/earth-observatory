@@ -101,6 +101,21 @@ Design decision: one list per terrain view as the keyboard path, rather than mak
 cycling markers with keys inside it. The list already existed for mouse users, works with screen readers without
 an ARIA live region, and keeps the canvas mouse/touch only.
 
+## Fixed in the fifth pass (2026-12-19)
+
+- 3D globe and terrain at ≤ 700 px: the layer chips (Alerts … Auto-rotate) wrap to two or three rows, but the
+  region chips were placed at a fixed 48 px from the top, so the two groups overlapped and some chips could not be
+  tapped. Both groups now sit in one stacked column (regions first, then layers, 10 px apart) that grows with
+  however many rows they wrap to. The visual order now matches the Tab order (regions, then layers); before, layers
+  were drawn above the regions but reached after them. Above 700 px nothing changes: the wrapper is
+  `display: contents` there.
+
+How it was checked: screenshots of the globe and terrain at 320, 375, 768 and 1440 px, light and dark, Demo and
+Connected (with stand-in live records), before and after. At 768 and 1440 px every chip box is identical and the
+static terrain is pixel-identical (remaining differences are the animated globe and pulsing live markers, which
+also differ between two runs of the same code). At 320 and 375 px the groups no longer overlap. Scripted Tab order
+and the records-list overlay at 375 px work as before. Static site (no API) checked once at 375 and 1440 px.
+
 ## Still open
 
 - Story: inactive chapters are dimmed with opacity (contrast about 2–3:1) until scrolled into view. Needs a
