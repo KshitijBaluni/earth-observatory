@@ -49,8 +49,7 @@ which differs between two runs of `main` too (animated satellites).
 
 Design decisions: clickable rows get a real button in the ID cell rather than `role="button"` on the `tr`,
 which would drop the table's row and cell semantics. Search follows the ARIA combobox pattern with
-`aria-activedescendant`, so focus never leaves the input. (To be copied into the Decisions table of
-`ARCHITECTURE.md` once the open PRs that edit that file are merged.)
+`aria-activedescendant`, so focus never leaves the input. (Recorded in the Decisions table of `ARCHITECTURE.md`.)
 
 ## Fixed in the third pass (2026-12-18)
 
@@ -70,10 +69,42 @@ of every view are pixel-identical to the base branch, apart from the animated 3D
 Design decision: add the Tab stop only when the table actually overflows and has no focusable content, rather
 than on every table, so wide screens and record tables get no extra Tab stops.
 
+## Fixed in the fourth pass (2026-12-19)
+
+- 3D markers: the terrain view's records list is now the keyboard and screen-reader path to every marker.
+  - It lists all four layers (biodiversity records were missing) and follows the layer chips: turning off Alerts
+    hides alert records too, with "No records on the layers shown." when every layer is off.
+  - One Tab stop. Up/Down, Home and End move between records (roving `tabindex`). Focusing a record centres the
+    terrain on its marker and shows the marker's tooltip, which follows the marker as the camera moves; Enter opens
+    the record panel, and Escape returns focus to the record.
+  - It is a `region` named by its heading ("Uttarakhand: records", now an `h2`, was `h4` straight after the page
+    `h1`) with a visually hidden description of the keys. Each record's colour dot is backed by a hidden kind label
+    ("Alert", "Biodiversity", ...), so colour is not the only cue.
+  - At ≤ 700 px the list used to be `display: none`, so phones and high zoom had no keyboard path. It is now
+    visually hidden until keyboard focus enters it, then shown as an overlay at the top of the 3D view. Touch users
+    see the same view as before.
+- The globe (before entering a region) has no per-marker keyboard path of its own: every globe marker belongs to a
+  pilot region, and the region buttons (already keyboard-operable) open that region's terrain and its list.
+  Records that the terrain thins out (live regions with more than 80 alerts or species records) or that fall outside
+  the region's map are still listed; focusing them opens nothing on the terrain, Enter still opens the record.
+
+How it was checked: axe-core 4.10.2 (same rules) on the terrain view, 1440 and 375 px, light and dark: `main` has
+one `heading-order` finding there at 1440 px, the branch has none. This is the first pass that ran axe on a 3D view
+(WebGL through SwiftShader in headless Chromium). 16 scripted keyboard checks per theme and width (64 in all) pass,
+on the API-served and the static site: Tab reaches the list, one Tab stop, arrows/Home/End, tooltip on focus,
+Enter opens, Escape returns focus, layer chips, mobile overlay, back to globe clears the list. Connected mode was
+checked through the API (empty state) and once with records standing in for live ones. Every other view is
+pixel-identical to `main` at 1440 and 375 px in both themes (differences between two runs of `main` were noise and
+went away on a re-check).
+
+Design decision: one list per terrain view as the keyboard path, rather than making the canvas focusable and
+cycling markers with keys inside it. The list already existed for mouse users, works with screen readers without
+an ARIA live region, and keeps the canvas mouse/touch only.
+
 ## Still open
 
 - Story: inactive chapters are dimmed with opacity (contrast about 2–3:1) until scrolled into view. Needs a
   design decision: keep the effect, dim less, or not dim text.
-- 3D globe and terrain: canvas content (regions, markers) is mouse/touch only. Region buttons outside the canvas
-  work with the keyboard; a keyboard path to individual 3D markers is not there yet.
+- 3D globe and terrain: orbiting and zooming the camera is still mouse/touch only (the records list and region
+  buttons cover every marker and region). Not an AA blocker for reaching content, but worth keys later.
 - Screen-reader pass with NVDA and VoiceOver, and 200 %/400 % zoom checks.

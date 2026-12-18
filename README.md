@@ -76,7 +76,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), including the contributor agreement. Us
 4. Hardening: collaborator login, backups (✅), deploy pipeline, attributions panel (✅).
 5. AI features in the product (evidence summaries, alert triage).
 
-Also: frontend split and formatting ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), ✅), accessibility ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4), two passes ✅), vendor CDN dependencies ([#20](https://github.com/KshitijBaluni/earth-observatory/issues/20), ✅).
+Also: frontend split and formatting ([#3](https://github.com/KshitijBaluni/earth-observatory/issues/3), ✅), accessibility ([#4](https://github.com/KshitijBaluni/earth-observatory/issues/4), four passes ✅), vendor CDN dependencies ([#20](https://github.com/KshitijBaluni/earth-observatory/issues/20), ✅).
 
 ## Data and licensing
 

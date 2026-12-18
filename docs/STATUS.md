@@ -1,6 +1,6 @@
 # Status, risks and issues
 
-Snapshot: **2026-12-18**, `main` at `17405b5`. Design and diagrams of the system: [ARCHITECTURE.md](ARCHITECTURE.md).
+Snapshot: **2026-12-19**, `main` at `e97633c`. Design and diagrams of the system: [ARCHITECTURE.md](ARCHITECTURE.md).
 Update this file when a phase, risk or blocker changes. Nightly progress is in the `Nightly report` issues.
 
 ## Progress
@@ -29,7 +29,7 @@ gantt
 | 1 First live data | 14 | 1 | #11 GitHub agent (owner: secret) |
 | 2 Forest + imagery | 4 | 2 | #12 imagery: built, needs one test with real CDSE credentials (owner); #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
-| 4 Hardening | 7 | 4 | #4 rest (Story contrast decision, 3D marker keyboard access, screen reader), #19 rest (world outline source: owner); #16, #17 blocked |
+| 4 Hardening | 7 | 4 | #4 rest (Story contrast decision: owner; screen-reader pass: needs a person), #19 rest (world outline source: owner); #16, #17 blocked |
 | 5 In-product AI | 0 | 1 | #21: design proposal in [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md); build waits on owner decisions (budget, key, model, data handling) |
 
 ## What shipped (on `main`)
@@ -52,12 +52,16 @@ gantt
 | #41 | three.js and Inter served from `frontend/vendor/`, no CDN (closes #20) |
 | #42 | Optional worker pre-render of true-colour thumbnails (off by default) |
 | #43 | Shared Copilot / Claude Code agents, instructions, skills and prompts under `.github/` |
+| #44 | Docs: imagery panel decisions, status refresh |
+| #46 | Attributions panel credits cached Copernicus imagery (#19 continues) |
+| #47 | Scrolling tables reachable with the keyboard at ≤ 800 px (#4 continues) |
+| #48 | Phase 5 design proposal: [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md) (#21) |
 
 Live demo (static, demo data): https://kshitijbaluni.github.io/earth-observatory/
 
 ## Open PRs
 
-None: everything up to #43 is merged. Tonight's PRs are listed in the `Nightly report` issue.
+None on `main` beyond #48: everything up to it is merged. Tonight's PRs are listed in the `Nightly report` issue.
 
 ## Blocked on the owner
 
@@ -80,9 +84,9 @@ flowchart LR
   class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4,I21 b
 ```
 
-Unblocked work left: the part of #4 that
-needs no decision (keyboard access to 3D markers). #21's design is proposed; building it waits on the owner.
-The nightly agent runs out of work within a night or two unless some of these are decided.
+Unblocked work left: none that the agent can finish alone. Keyboard access to 3D markers (#4) is in tonight's PR;
+the rest of #4 needs the owner's Story decision and a person with a screen reader. #21's design is proposed;
+building it waits on the owner. The nightly agent has no work after tonight unless some of these are decided.
 
 ## Risks
 
@@ -121,7 +125,7 @@ quadrantChart
 
 - Story view: dimmed chapters fail AA contrast (the bulk of the remaining axe findings). Decision needed on #4.
   Heading order, table-row buttons and the search combobox are fixed (#39); scrolling tables are keyboard-reachable
-  at ≤ 800 px (#47). Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
+  at ≤ 800 px (#47); 3D markers are reachable from the terrain records list (nightly 2026-12-19). Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - No real screen-reader test yet (#4).
 - Attributions: the panel on the Data sources view (#40) is built from stored licences and, in Connected mode,
   credits cached Copernicus imagery with its data years (#46). Still open on #19: the source of the world map outline.
