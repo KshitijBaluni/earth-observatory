@@ -231,6 +231,26 @@ function attrPanel() {
           : `<p>No records are held in this mode, so no data credit is needed.</p>`;
   return `<div class="pn"><h2>Attributions</h2><p style="color:var(--mu);margin-top:0">Credits for the records in ${mode === "live" ? "Connected" : "Demo"} mode${mode === "live" ? " and the satellite images cached for them, built from the licence stored on each record and image" : ", built from the licence stored on each record"}. Per-record credit, such as a GBIF rights holder, is shown in each record's panel. This is a summary: each provider's own terms apply.</p>${body}<p style="color:var(--mu);margin-bottom:0"><b>Software and fonts.</b> three.js r128 (MIT licence); Inter typeface (SIL Open Font Licence 1.1).</p></div>`;
 }
+/* A table that scrolls (sideways on narrow screens, or down past its max height) but holds nothing focusable gets
+   a Tab stop and a name, so keyboard users can reach it and scroll it with the arrow keys. Tables with row buttons
+   or links already scroll as focus moves through them. Re-checked after each render and on resize. */
+function scrollRegions() {
+  document.querySelectorAll("#app .tw").forEach((w) => {
+    const s = w.scrollWidth > w.clientWidth + 1 || w.scrollHeight > w.clientHeight + 1;
+    if (s && !w.querySelector("a[href],button,input,select,textarea,[tabindex]")) {
+      const h = w.closest(".pn") && w.closest(".pn").querySelector("h2");
+      w.tabIndex = 0;
+      w.setAttribute("role", "region");
+      w.setAttribute("aria-label", (h ? h.textContent : "Table") + " (scrollable table)");
+    } else if (w.hasAttribute("tabindex")) {
+      if (document.activeElement === w) return;
+      w.removeAttribute("tabindex");
+      w.removeAttribute("role");
+      w.removeAttribute("aria-label");
+    }
+  });
+}
+addEventListener("resize", () => scrollRegions());
 function render() {
   if (window._cl) {
     window._cl();
@@ -291,6 +311,7 @@ function render() {
       (Object.values(F).some(Boolean) ? " match the current filters" : "");
   }
   if (q && $("#" + q) && q === "fq") $("#fq").focus();
+  scrollRegions();
   if (tab === 8) initStory();
   if (tab === 10) initGlobe();
 }

@@ -52,13 +52,28 @@ which would drop the table's row and cell semantics. Search follows the ARIA com
 `aria-activedescendant`, so focus never leaves the input. (To be copied into the Decisions table of
 `ARCHITECTURE.md` once the open PRs that edit that file are merged.)
 
+## Fixed in the third pass (2026-12-18)
+
+- Scrolling tables: at ≤ 800 px two Planning tables ("What is real, simulated or not built", "Open decisions")
+  scroll sideways but could not be reached with the keyboard (axe `scrollable-region-focusable`). Now any table
+  wrapper (`.tw`) that overflows and holds nothing focusable gets `tabindex="0"`, `role="region"` and a name from
+  its panel heading ("Open decisions (scrollable table)"), so Tab reaches it and the arrow keys scroll it. Checked
+  after every render and on resize: at 1440 px, where nothing overflows, no Tab stop is added. Tables with row
+  buttons or links are left alone, since moving focus through them already scrolls them.
+
+How it was checked: axe-core 4.10.2 (same rules) on every view except the two 3D views, 1440 and 375 px, light
+and dark, static and API-served, demo and Connected mode (empty state). `scrollable-region-focusable` went from 4
+to 0; nothing new. Scripted keyboard checks: both Planning regions are reached with Tab at 375 px, ArrowRight
+scrolls them, the focus ring shows, no Tab stop is added at 1440 px, and resizing adds or removes them. Screenshots
+of every view are pixel-identical to the base branch, apart from the animated 3D globe.
+
+Design decision: add the Tab stop only when the table actually overflows and has no focusable content, rather
+than on every table, so wide screens and record tables get no extra Tab stops.
+
 ## Still open
 
 - Story: inactive chapters are dimmed with opacity (contrast about 2–3:1) until scrolled into view. Needs a
   design decision: keep the effect, dim less, or not dim text.
-- Planning at ≤ 800 px: two tables ("POC build phases", "Open decisions") scroll sideways but cannot be reached
-  with the keyboard (axe `scrollable-region-focusable`). The first pass only ran axe at 1440 px, so this was
-  missed then; it is not new.
 - 3D globe and terrain: canvas content (regions, markers) is mouse/touch only. Region buttons outside the canvas
   work with the keyboard; a keyboard path to individual 3D markers is not there yet.
 - Screen-reader pass with NVDA and VoiceOver, and 200 %/400 % zoom checks.
