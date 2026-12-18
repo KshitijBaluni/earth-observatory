@@ -84,7 +84,7 @@ flowchart LR
   class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4,I21 b
 ```
 
-Unblocked work left: none that the agent can finish alone. Keyboard access to 3D markers (#4) is in tonight's PR;
+Unblocked work left: none that the agent can finish alone. Keyboard access to 3D markers and the 3D camera (#4) is in tonight's PRs;
 the rest of #4 needs the owner's Story decision and a person with a screen reader. #21's design is proposed;
 building it waits on the owner. The nightly agent has no work after tonight unless some of these are decided.
 
@@ -125,7 +125,7 @@ quadrantChart
 
 - Story view: dimmed chapters fail AA contrast (the bulk of the remaining axe findings). Decision needed on #4.
   Heading order, table-row buttons and the search combobox are fixed (#39); scrolling tables are keyboard-reachable
-  at ≤ 800 px (#47); 3D markers are reachable from the terrain records list (nightly 2026-12-19). Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
+  at ≤ 800 px (#47); 3D markers are reachable from the terrain records list and the 3D camera has keys (nightly 2026-12-19). Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - No real screen-reader test yet (#4).
 - Attributions: the panel on the Data sources view (#40) is built from stored licences and, in Connected mode,
   credits cached Copernicus imagery with its data years (#46). Still open on #19: the source of the world map outline.

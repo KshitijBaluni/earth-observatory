@@ -1244,6 +1244,18 @@ dl {
   touch-action: none;
   cursor: grab;
 }
+/* the canvas fills .gv, which clips overflow, so draw its focus ring inside */
+.gv canvas:focus-visible {
+  outline-offset: -3px;
+}
+/* keyboard camera hint: an extra line in the status box, only while the canvas has keyboard focus. Screen readers
+   get the same text from #gkh through aria-describedby. */
+.gv canvas:focus-visible ~ .gbl::after {
+  content: "Arrow keys orbit · + and − zoom";
+  display: block;
+  margin-top: 4px;
+  color: #dce8f8;
+}
 .gv .gld {
   position: absolute;
   inset: 0;

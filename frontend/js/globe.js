@@ -153,7 +153,7 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
     w = 6002116;
   return {
     globeView: function () {
-      return `<div class="gv" id="gv"><canvas id="gc"></canvas>\n<div class="gld" id="gld">Building 3D globe…</div>\n<div class="gtop"><div class="gtl"><div class="gchips" id="gregs">${Object.entries(
+      return `<div class="gv" id="gv"><canvas id="gc" tabindex="0" role="application" aria-roledescription="3D view" aria-label="3D globe" aria-describedby="gkh ghud"></canvas><p class="sr" id="gkh">Arrow keys orbit, plus and minus zoom.</p>\n<div class="gld" id="gld">Building 3D globe…</div>\n<div class="gtop"><div class="gtl"><div class="gchips" id="gregs">${Object.entries(
         R,
       )
         .map(([t, e]) => `<button class="gchip" data-k="${t}">${e[1]}</button>`)
@@ -1000,7 +1000,10 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
         tt = $("#gctl"),
         et = { al: "Alert", re: "Restoration", hu: "Human impact", bi: "Biodiversity" };
       function nt() {
-        if ("globe" === v.mode)
+        if (
+          (r.setAttribute("aria-label", "globe" === v.mode ? "3D globe" : `3D terrain: ${R[v.reg][1]}`),
+          "globe" === v.mode)
+        )
           return void (J.innerHTML =
             "<b>Pilot regions</b> are outlined in green. Tap a region label, a marker, or zoom in to enter the 3D terrain.<br><span>Boundaries and coastlines: Natural Earth. " +
             (mode === "live"
@@ -1235,28 +1238,51 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
         r.addEventListener(
           "wheel",
           (t) => {
-            t.preventDefault();
-            const e = 1 + 0.09 * Math.sign(t.deltaY);
-            if ("globe" === v.mode) {
-              if (((v.distT = Math.max(1.3, Math.min(6, v.distT * e))), v.distT < 1.42 && !v.busy)) {
-                const t = (function () {
-                  const t = C.position.clone().normalize();
-                  let e = null,
-                    n = 0.93;
-                  return (
-                    Object.keys(R).forEach((a) => {
-                      const o = c(R[a][2], R[a][3], 1).applyQuaternion(I.quaternion).dot(t);
-                      o > n && ((n = o), (e = a));
-                    }),
-                    e
-                  );
-                })();
-                t && st(t);
-              }
-            } else V.dist = Math.max(2.5, Math.min(20, V.dist * e));
+            (t.preventDefault(), gZoom(1 + 0.09 * Math.sign(t.deltaY)));
           },
           { passive: !1 },
-        ));
+        ),
+        r.addEventListener("keydown", gKey));
+      /* Zoom by factor e (> 1 zooms out). Shared by the wheel and the + / - keys. On the globe, zooming in close
+         to a pilot region enters its terrain, as with the mouse. */
+      function gZoom(e) {
+        if ("globe" === v.mode) {
+          if (((v.distT = Math.max(1.3, Math.min(6, v.distT * e))), v.distT < 1.42 && !v.busy)) {
+            const t = (function () {
+              const t = C.position.clone().normalize();
+              let e = null,
+                n = 0.93;
+              return (
+                Object.keys(R).forEach((a) => {
+                  const o = c(R[a][2], R[a][3], 1).applyQuaternion(I.quaternion).dot(t);
+                  o > n && ((n = o), (e = a));
+                }),
+                e
+              );
+            })();
+            t && st(t);
+          }
+        } else V.dist = Math.max(2.5, Math.min(20, V.dist * e));
+      }
+      /* Keyboard camera (#4): with the 3D view focused, the arrow keys orbit and + / - zoom, like dragging and
+         scrolling. Keys with Ctrl, Alt or Meta are left to the browser (e.g. Ctrl + for page zoom). */
+      function gKey(t) {
+        if (t.ctrlKey || t.altKey || t.metaKey || v.busy) return;
+        const e = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[t.key],
+          n = { "+": 0.88, "=": 0.88, "-": 1.12, _: 1.12 }[t.key];
+        if (!e && !n) return;
+        if ((t.preventDefault(), n)) return void gZoom(n);
+        if ("globe" === v.mode) {
+          const t = (v.dist / 3.4) * 0.12;
+          ((v.fly = null),
+            (v.vy = v.vp = 0),
+            (v.yaw += e[0] * t),
+            (v.pitch = Math.max(-1.3, Math.min(1.3, v.pitch + e[1] * t))));
+        } else
+          ((V.auto = !1),
+            (V.az -= 0.12 * e[0]),
+            (V.pol = Math.max(0.12, Math.min(1.45, V.pol - 0.1 * e[1]))));
+      }
       const mt = new THREE.Raycaster(),
         ft = new THREE.Vector2();
       function gt(t, e) {
