@@ -1,6 +1,6 @@
 # Architecture plan (v1)
 
-Status: decisions agreed (see Decisions). Phases 0 and 1 built except the GitHub agent (#11); phase 2 in open PRs. Phase: proof of concept.
+Status: decisions agreed (see Decisions). Phases 0 and 1 built except the GitHub agent (#11); phase 2 imagery built (#12, awaiting a test with real CDSE credentials), GFW alerts (#2) blocked. Phase: proof of concept.
 Progress, open risks and issues: [STATUS.md](STATUS.md) (dated snapshot).
 
 ## Goal
@@ -18,7 +18,7 @@ flowchart LR
   subgraph SRC[Data sources]
     FIRMS[NASA FIRMS<br/>fires, every 3 h]:::built
     GBIF[GBIF<br/>species, daily]:::built
-    CDSE[Copernicus Data Space<br/>Sentinel-2 imagery<br/>PR #32, #33]:::pr
+    CDSE[Copernicus Data Space<br/>Sentinel-2 imagery]:::built
     GFW[Global Forest Watch #2]:::blocked
     CTX[PDOK #13 · Mangrove Watch #14]:::blocked
   end
@@ -27,13 +27,14 @@ flowchart LR
     DB[(SQLite WAL<br/>+ image cache volume)]:::built
     API[api<br/>FastAPI]:::built
     CAD[caddy HTTPS]:::planned
-    LS[litestream<br/>PR #34]:::pr
+    LS[litestream<br/>profile backup]:::built
   end
   S3[(S3 bucket<br/>provider not chosen)]:::blocked
   UI[Browser UI<br/>frontend/]:::built
   PAGES[GitHub Pages<br/>static demo]:::built
   FIRMS & GBIF --> W
   CDSE -. on first request .-> API
+  CDSE -. optional pre-render .-> W
   W -->|rows + source_run| DB
   API <--> DB
   LS --> S3
@@ -135,8 +136,13 @@ backend/
     models.py          # SQLAlchemy tables
     ui_shape.py        # row <-> the UI's short-key record shape
     api/routes.py      # health, bootstrap, collections, sources
+    api/imagery.py     # Sentinel-2 thumbnail metadata + PNG routes (#12)
+    imagery.py         # CDSE client: OAuth token, Catalog scene search, Process API render
+    imagery_cache.py   # render-and-cache + daily cap, shared by the API and the worker
     sources/           # SourceAdapter contract + one module per provider (phase 1+)
     jobs/scheduler.py  # APScheduler worker; logs each run in source_run
+    jobs/prerender.py  # optional imagery pre-render (off unless IMAGERY_PRERENDER_PER_RUN > 0)
+    jobs/run_once.py   # run one source now from the command line
     seed/demo.py       # loads demo_data.json, flagged is_demo=true
     seed/demo_data.json  # generated from frontend/js/data/demo.js
   alembic/             # migrations (0001 initial schema)
@@ -213,7 +219,7 @@ POST /api/v1/admin/ingest/{source}              # Bearer ADMIN_TOKEN; runs in ba
 | 1 ✅ | NASA FIRMS | Active fire detections | Free `MAP_KEY`. `GET /api/area/csv/{KEY}/{SOURCE}/{bbox}/{days}` | Built: `app/sources/firms.py`. VIIRS NOAA-20 + NOAA-21 (Suomi NPP NRT stopped 2026-11-02), 2-day window every 3 h = 20 transactions per run (limit 5,000 / 10 min). Key is in the URL path: httpx request logging is silenced and errors are redacted. Forces IPv4 (FIRMS IPv6 times out on some networks). |
 | 2 ✅ | GBIF | Species occurrences | No key for reads. `api.gbif.org/v1/occurrence/search` | Built: `app/sources/gbif.py`. Daily, last 30 days in 7-day windows newest first (results come oldest first), max 600 records / 6 requests per region, retries 429/5xx. Only CC0 1.0 and CC BY 4.0, checked again per record; licence and rights holder stored and shown with each live record. Not stored: GBIF's IUCN category (IUCN terms) and observer names (personal data). Invasive is unknown unless the record says so. |
 | 3 | Global Forest Watch Data API | Integrated deforestation alerts, tree-cover loss | API key, `x-api-key` header. `POST /dataset/gfw_integrated_alerts/latest/query/json` with SQL + geometry | Confidence low/nominal/high maps to ours. Integrated alerts listed as CC BY 4.0 (RADD confirmed CC BY 4.0); confirm GLAD-L/GLAD-S2 terms before launch. |
-| 4 (backend ✅) | Copernicus Data Space (Sentinel-1/2) | Imagery, NDVI, water indices | Free account → OAuth client (client credentials). Process API at `sh.dataspace.copernicus.eu` with the CDSE token URL | Built: `app/imagery.py`, `app/api/imagery.py`. Sentinel-2 L2A, least-cloudy scene (≤ 60 % cloud) in 60 days before / up to 30 days after the alert date, 256 px ≈ 2.8 km square. Before each render the CDSE Catalog API picks the main scene (least cloudy, ties most recent) and stores its id, capture time and cloud %; no scene means no render, and a Catalog failure still renders without metadata. Rendered on first request, cached on the data volume (`IMAGERY_DIR`), capped by `IMAGERY_DAILY_LIMIT` (default 200/day). Optional worker pre-render (`app/jobs/prerender.py`, off by default): with `IMAGERY_PRERENDER_PER_RUN` > 0, each hourly run renders that many true-colour thumbnails of live alerts from the last 7 days (highest confidence, then newest; "after" only once the alert is 5 days old, since cached images are never re-rendered), and never uses more than half the daily limit, so on-demand views keep the rest. NDVI is never pre-rendered. Live alerts only. Not yet shown in the UI. Default sentinelhub-py URLs do not work for CDSE: both are settings (`CDSE_BASE_URL`, `CDSE_TOKEN_URL`). Sentinel data is free for commercial use with credit. The free processing quota is capped; production volume moves to paid Sentinel Hub (CREODIAS). |
+| 4 ✅ | Copernicus Data Space (Sentinel-1/2) | Imagery, NDVI, water indices | Free account → OAuth client (client credentials). Process API at `sh.dataspace.copernicus.eu` with the CDSE token URL | Built: `app/imagery.py`, `app/api/imagery.py`. Sentinel-2 L2A, least-cloudy scene (≤ 60 % cloud) in 60 days before / up to 30 days after the alert date, 256 px ≈ 2.8 km square. Before each render the CDSE Catalog API picks the main scene (least cloudy, ties most recent) and stores its id, capture time and cloud %; no scene means no render, and a Catalog failure still renders without metadata. Rendered on first request, cached on the data volume (`IMAGERY_DIR`), capped by `IMAGERY_DAILY_LIMIT` (default 200/day). Optional worker pre-render (`app/jobs/prerender.py`, off by default): with `IMAGERY_PRERENDER_PER_RUN` > 0, each hourly run renders that many true-colour thumbnails of live alerts from the last 7 days (highest confidence, then newest; "after" only once the alert is 5 days old, since cached images are never re-rendered), and never uses more than half the daily limit, so on-demand views keep the rest. NDVI is never pre-rendered. Live alerts only. Shown in the record panel of live alerts in Connected mode (#37): before/after true colour loads with the panel, with scene date, cloud % and the Copernicus credit; NDVI loads only when the user clicks "Show vegetation index". Demo alerts and the static site never request imagery. Default sentinelhub-py URLs do not work for CDSE: both are settings (`CDSE_BASE_URL`, `CDSE_TOKEN_URL`). Sentinel data is free for commercial use with credit. The free processing quota is capped; production volume moves to paid Sentinel Hub (CREODIAS). |
 | 5 | PDOK (NL) | Boundaries, land use | No key. OGC API / WFS | Mostly CC0 / CC BY. |
 | 6 | Global Mangrove Watch | Mangrove extent | Public API | Check dataset licence. |
 | excluded | IUCN Red List | Threat status | Token | Terms bar commercial use without a licence. Not used unless one is bought. Keep the `iucn_status` field empty until then. |
@@ -253,11 +259,11 @@ docker compose up -d --build
 
 ## Phases
 
-| Phase | Scope | Status (2026-12-16) |
+| Phase | Scope | Status (2026-12-18) |
 |---|---|---|
 | 0 Scaffold | FastAPI, SQLite, Alembic, Compose, demo seed, UI reads `/api`, Pages fallback | ✅ done |
 | 1 First live data | FIRMS ✅, GBIF ✅, Connected mode ✅, source status ✅, frontend split #3 ✅ | GitHub agent #11 waits on owner |
-| 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12: imagery API ✅, scene metadata ✅, record panel next; #2 blocked |
+| 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12: imagery API ✅, scene metadata ✅, record panel ✅, worker pre-render ✅; real-credential check waits on owner; #2 blocked |
 | 3 Context layers | PDOK #13, Mangrove Watch #14, restoration NDVI #15 | all blocked on owner (licence, network, data) |
 | 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 backups ✅ (profile `backup`; bucket still to choose); #20 vendored ✅; #19 attributions panel ✅; #4 two passes ✅; #16, #17 blocked |
 | 5 In-product AI | evidence summaries, alert triage #21 | not started |
@@ -294,6 +300,7 @@ For example summarising an alert's evidence or triaging new alerts. Built on the
 | AI agents | Yes. Start with Claude Code in GitHub Actions for code and site work. In-product agents later. | 2026-12-15 |
 | Frontend split (#3) | No build step. Classic `<script>` files in a fixed order sharing one global scope (PR A); Prettier as a dev-only formatter with a CI check (PR B). ES modules or a framework only via a separate proposal. | 2026-12-15 |
 | Imagery for demo alerts | None. Real satellite images next to simulated alerts would suggest they were observed. | 2026-12-16 |
+| Imagery in the record panel (#12) | Only true colour (before + after, 2 renders) loads with a live alert's panel; NDVI (2 more) loads on click. Every PNG counts against `IMAGERY_DAILY_LIMIT` on first render, so opening a panel costs half as much quota. Worker pre-render, when on, also does true colour only. | 2026-12-16 |
 | Nightly agent | A Claude Code cloud scheduled task runs at 02:00–06:00 IST, one PR per run, in milestone order. It skips `needs-owner` issues, writes a `Nightly report` issue, never merges. No connectors attached. | 2026-12-15 |
 | Branch protection | `main`: PR required (0 approvals), checks backend, demo-data-in-sync, frontend-format, docker; applies to admins; no force-push or deletion. Strict up-to-date off, so stacked PRs merge without rebasing. | 2026-12-16 |
 | Accessibility | WCAG 2.1 AA. First pass merged (#35); details in `docs/ACCESSIBILITY.md`. | 2026-12-16 |
