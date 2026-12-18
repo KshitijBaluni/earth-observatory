@@ -5,7 +5,9 @@ API:      GET https://api.gbif.org/v1/occurrence/search (no key). Max 300 per pa
           until a region has MAX_RECORDS records or used MAX_REQUESTS requests. Daily.
 Licence:  per record. Only CC0 1.0 and CC BY 4.0 are requested and stored; CC BY-NC is never stored
           (filtered in the query and checked again here). CC BY requires crediting the rights holder,
-          so it is kept in `attribution`. Cite GBIF.org as the access point.
+          so it is kept in `attribution`. Cite GBIF.org as the access point. The record's `datasetKey` is
+          stored in `dataset_key` so the attributions panel can list and link every dataset in use
+          (gbif.org/dataset/{key} carries each dataset's own citation).
 Left out: `iucnRedListCategory` (IUCN Red List terms rule out commercial use) and observer names
           (`recordedBy`, `identifiedBy`), to avoid storing personal data.
 
@@ -14,6 +16,7 @@ A record says a species was reported at a place and time. It is not a population
 
 import logging
 import time
+import uuid
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
@@ -175,6 +178,14 @@ def parse_date(value: str | None) -> date | None:
         return None
 
 
+def dataset_key(value: object) -> str | None:
+    """A GBIF dataset key is a UUID. Anything else is dropped rather than stored or linked."""
+    try:
+        return str(uuid.UUID(str(value))) if value else None
+    except ValueError:
+        return None
+
+
 def to_occurrence(r: dict, region: Region | None, region_key: str) -> dict | None:
     licence = LICENCES.get((r.get("license") or "").replace("https://", "http://"))
     species = r.get("species")
@@ -199,6 +210,7 @@ def to_occurrence(r: dict, region: Region | None, region_key: str) -> dict | Non
         "basis": BASIS.get(r.get("basisOfRecord", ""), (r.get("basisOfRecord") or "").title() or None),
         "observed_on": parse_date(r.get("eventDate")),
         "invasive": True if means in INTRODUCED else None,  # unknown unless the record says so
+        "dataset_key": dataset_key(r.get("datasetKey")),
         "licence": licence,
         "attribution": f"{holder} via GBIF.org (gbif.org/occurrence/{key}, dataset {r.get('datasetKey')})"[
             :200

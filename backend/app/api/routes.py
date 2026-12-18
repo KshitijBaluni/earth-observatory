@@ -33,6 +33,8 @@ LIVE_WINDOW_DAYS = 7  # alerts (FIRMS: near real time)
 LIVE_ALERT_LIMIT = 3000
 LIVE_SPECIES_DAYS = 30  # occurrences arrive in GBIF days or weeks after observation
 LIVE_SPECIES_LIMIT = 3000
+GBIF_DATASET_URL = "https://www.gbif.org/dataset/"
+DATASET_LIMIT = 100  # datasets listed per source on the attributions panel; the total is always given
 DEMO_CREDIT = "Earth Observatory illustrative demo dataset. Simulated records, no third-party data."
 
 COLLECTIONS: dict[str, type] = {
@@ -193,10 +195,12 @@ def attributions(request: Request, session: SessionDep, mode: Mode = "live") -> 
             by_licence = counts.setdefault(source, {})
             key = licence or "Not recorded"
             by_licence[key] = by_licence.get(key, 0) + n
+    datasets = _datasets(session, mode)
     out = []
     for name in sorted(counts):
         adapter, ds = adapters.get(name), sources.get(name)
         by_licence = counts[name]
+        listed = datasets.get(name, [])
         out.append(
             {
                 "source": name,
@@ -205,6 +209,8 @@ def attributions(request: Request, session: SessionDep, mode: Mode = "live") -> 
                 "credit": adapter.attribution if adapter else DEMO_CREDIT if name == "demo" else None,
                 "records": sum(by_licence.values()),
                 "licences": _licence_list(by_licence),
+                "datasets": listed[:DATASET_LIMIT],
+                "datasets_total": len(listed),
             }
         )
     if mode == "live":  # imagery is only rendered for live alerts, never for demo ones
@@ -216,6 +222,24 @@ def _licence_list(by_licence: dict[str, int]) -> list[dict[str, Any]]:
     return [
         {"licence": k, "records": v} for k, v in sorted(by_licence.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
+
+
+def _datasets(session: Session, mode: Mode) -> dict[str, list[dict[str, Any]]]:
+    """GBIF datasets per source with their record counts, most records first.
+
+    GBIF asks users to credit the datasets records come from; each dataset's page on GBIF.org gives its
+    citation, so the panel links there. Only occurrences carry a dataset key today.
+    """
+    q = (
+        select(Occurrence.source, Occurrence.dataset_key, func.count())
+        .where(Occurrence.is_demo.is_(mode == "demo"), Occurrence.dataset_key.is_not(None))
+        .group_by(Occurrence.source, Occurrence.dataset_key)
+        .order_by(Occurrence.source, func.count().desc(), Occurrence.dataset_key)
+    )
+    out: dict[str, list[dict[str, Any]]] = {}
+    for source, key, n in session.execute(q):
+        out.setdefault(source, []).append({"key": key, "url": GBIF_DATASET_URL + key, "records": n})
+    return out
 
 
 def _imagery_credits(session: Session) -> list[dict[str, Any]]:

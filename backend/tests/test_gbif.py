@@ -12,7 +12,7 @@ from app.db import make_engine, make_sessionmaker, migrate
 from app.main import create_app
 from app.models import DataSource, Occurrence
 from app.seed.demo import seed_demo
-from app.sources.gbif import GbifAdapter
+from app.sources.gbif import GbifAdapter, dataset_key
 
 SAMPLE = json.loads((Path(__file__).parent / "fixtures" / "gbif_occurrences_sample.json").read_text())
 EMPTY = {"offset": 0, "limit": 300, "endOfRecords": True, "count": 0, "results": []}
@@ -52,6 +52,8 @@ def test_ingest_keeps_only_commercial_licences_and_named_species(factory, settin
         assert all(r.invasive is None for r in rows)  # unknown, not "No"
         assert all(r.region_key == "AM" and not r.is_demo for r in rows)
         assert all("via GBIF.org" in r.attribution for r in rows)
+        by_id = {r.external_id: r.dataset_key for r in rows}
+        assert by_id == {str(r["key"]): r["datasetKey"] for r in VALID}  # kept for dataset credits
         assert s.get(DataSource, "GBIF").state == "Connected"
 
 
@@ -117,3 +119,12 @@ def test_transient_error_recovers(factory, settings):
 
     with factory() as s:
         assert adapter(flaky).run(s, settings) == len(VALID)
+
+
+def test_dataset_key_must_be_a_uuid():
+    key = "50c9509d-22c7-4a22-a47d-8c48425ef4a7"
+    assert dataset_key(key) == key
+    assert dataset_key(key.upper()) == key
+    assert dataset_key(None) is None
+    assert dataset_key("") is None
+    assert dataset_key("javascript:alert(1)") is None  # never linked from the panel
