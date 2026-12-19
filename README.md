@@ -40,6 +40,8 @@ cd backend && uv run uvicorn app.main:app --reload
 
 Open http://localhost:8000. API docs at http://localhost:8000/docs. The database is created and seeded with demo data on first start.
 
+Prebuilt image: every merge to `main` publishes the same image to `ghcr.io/kshitijbaluni/earth-observatory`, tagged `main` and `sha-<short commit>` (one image for `api` and `worker`).
+
 Frontend only (no backend, uses the page's built-in demo data):
 
 ```bash

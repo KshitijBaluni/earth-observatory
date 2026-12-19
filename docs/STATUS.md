@@ -29,7 +29,7 @@ gantt
 | 1 First live data | 14 | 1 | #11 GitHub agent (owner: secret) |
 | 2 Forest + imagery | 4 | 2 | #12 imagery: built, needs one test with real CDSE credentials (owner); #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
-| 4 Hardening | 7 | 4 | #4 rest (Story contrast decision: owner; screen-reader pass: needs a person), #19 rest (world outline source: owner); #16, #17 blocked |
+| 4 Hardening | 7 | 4 | #4 rest (Story contrast decision: owner; screen-reader pass: needs a person), #19 rest (world outline source: owner); #56 image → GHCR in review; #16 SSH deploy (needs VPS), #17 blocked |
 | 5 In-product AI | 0 | 1 | #21: design proposal in [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md); build waits on owner decisions (budget, key, model, data handling) |
 
 ## What shipped (on `main`)
@@ -110,7 +110,7 @@ quadrantChart
 
 | # | Risk | Likelihood | Impact | Mitigation | Track |
 |---|---|---|---|---|---|
-| R1 | **No server.** Ingest runs only by hand on the owner's machine; Connected mode isn't public; data goes stale. | High | High | Choose a VPS; deploy with `compose.yaml` (worker included). | #16 |
+| R1 | **No server.** Ingest runs only by hand on the owner's machine; Connected mode isn't public; data goes stale. | High | High | Choose a VPS; deploy with `compose.yaml` (worker included). Once #56 merges, CI publishes the image to GHCR on every merge, so the server only pulls. | #16 |
 | R2 | ✅ **Resolved 2026-12-17** (#34). `env_file` on `main` was a mapping that the Compose spec rejects, so `docker compose up` failed. CI only built the image, so it wasn't caught. | — | — | Fixed. Still worth adding a `docker compose config` step to CI. | #34 |
 | R3 | ✅ **Resolved 2026-12-16.** `main` had no branch protection. Now protected for everyone, admins included: PR required (0 approvals), the 4 CI checks must pass, no force-push or deletion. New required CI jobs must be added to the protection by hand. | — | — | Done. | — |
 | R4 | **Public repo, unattended agent.** Anyone can comment on issues the nightly agent reads (prompt injection). No connectors are attached, which limits the damage. | Medium | High | Tell the agent to act only on the owner's comments. Branch protection (R3) stops it reaching `main` without a PR. | — |

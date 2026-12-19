@@ -96,6 +96,7 @@ flowchart LR
   CI --> RV[Owner reviews in the morning]
   REP --> RV
   RV -->|merge| MAIN[main] --> PG[Pages redeploys frontend/]
+  MAIN --> IMG[CI publishes image<br/>to GHCR]
 ```
 
 The agent never merges or pushes to `main`; branch protection enforces this (PR and the 4 CI checks required, admins included). Stacked PRs: merge from the bottom; retarget each child PR to `main`
@@ -119,7 +120,7 @@ before deleting the merged branch, or GitHub closes the child.
 | Packaging | `uv` + `pyproject.toml` | Fast, reproducible installs in Docker. |
 | Deploy | Docker Compose: `api`, `worker`, `caddy` (HTTPS) on one small VM | Running in minutes on any VM. |
 | Backups | Litestream 0.5 → S3-compatible bucket (compose profile `backup`) ✅ | Continuous SQLite backups, 7 days of point-in-time restore. Runbook: [BACKUPS.md](BACKUPS.md). |
-| CI/CD | GitHub Actions: lint + test, build image → GHCR, deploy | Pages keeps hosting the static demo. |
+| CI/CD | GitHub Actions: lint + test, build image → GHCR ✅ (#56), deploy | Pages keeps hosting the static demo. |
 
 SQLite limit: one writer and one host. Fine for this scale. Move to Postgres + PostGIS when there are multiple instances, heavy spatial queries, or many concurrent writers.
 
@@ -265,16 +266,20 @@ docker compose up -d --build
 - Alternative if we'd rather not manage a server: Fly.io with a mounted volume (one machine, because SQLite).
 - Avoid free tiers without persistent disk (SQLite would be wiped on restart).
 - Deploy flow: merge to `main` → Actions builds the image → pushes to GHCR → SSH to the VPS, `docker compose pull && up -d`.
+  The first half is built (#56): the `publish-image` job in `.github/workflows/ci.yml` runs on every push to `main`
+  once all other CI jobs pass, and pushes `ghcr.io/kshitijbaluni/earth-observatory` tagged `sha-<short commit>` and
+  `main`, logging in with `GITHUB_TOKEN` (`packages: write` on that job only, no other secrets). PRs only build
+  (`docker` job), never push. The SSH step waits on the VPS (#16); `compose.yaml` still builds locally until then.
 
 ## Phases
 
-| Phase | Scope | Status (2026-12-18) |
+| Phase | Scope | Status (2026-12-20) |
 |---|---|---|
 | 0 Scaffold | FastAPI, SQLite, Alembic, Compose, demo seed, UI reads `/api`, Pages fallback | ✅ done |
 | 1 First live data | FIRMS ✅, GBIF ✅, Connected mode ✅, source status ✅, frontend split #3 ✅, alert filters #54 ✅ | GitHub agent #11 waits on owner |
 | 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12: imagery API ✅, scene metadata ✅, record panel ✅, worker pre-render ✅; real-credential check waits on owner; #2 blocked |
 | 3 Context layers | PDOK #13, Mangrove Watch #14, restoration NDVI #15 | all blocked on owner (licence, network, data) |
-| 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 backups ✅ (profile `backup`; bucket still to choose); #20 vendored ✅; #19 attributions panel ✅; #4 two passes ✅; #16, #17 blocked |
+| 4 Hardening | login #17, backups #18, image → GHCR #56, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 backups ✅ (profile `backup`; bucket still to choose); #20 vendored ✅; #19 attributions panel ✅; #4 two passes ✅; image → GHCR ✅ (#56); #16 SSH deploy, #17 blocked |
 | 5 In-product AI | evidence summaries, alert triage #21 | design proposal in [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md); waits on owner decisions |
 
 Notes on what is built: the live bootstrap carries alerts from the last 7 days and species records from the last
