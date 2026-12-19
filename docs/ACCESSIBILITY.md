@@ -98,8 +98,9 @@ pixel-identical to `main` at 1440 and 375 px in both themes (differences between
 went away on a re-check).
 
 Design decision: one list per terrain view as the keyboard path, rather than making the canvas focusable and
-cycling markers with keys inside it. The list already existed for mouse users, works with screen readers without
-an ARIA live region, and keeps the canvas mouse/touch only.
+cycling markers with keys inside it. The list already existed for mouse users and works with screen readers without
+an ARIA live region. (The sixth pass made the canvas focusable for moving the camera only; markers are still
+reached from the list.)
 
 ## Fixed in the fifth pass (2026-12-19)
 
@@ -116,10 +117,31 @@ static terrain is pixel-identical (remaining differences are the animated globe 
 also differ between two runs of the same code). At 320 and 375 px the groups no longer overlap. Scripted Tab order
 and the records-list overlay at 375 px work as before. Static site (no API) checked once at 375 and 1440 px.
 
+## Fixed in the sixth pass (2026-12-19)
+
+- 3D globe and terrain camera: the canvas is now one Tab stop (before the region chips) with the keyboard
+  equivalents of dragging and scrolling. Arrow keys orbit (same direction as dragging), `+` / `=` zoom in and
+  `-` zoom out. Zooming in close to a pilot region enters its terrain, as the mouse wheel does, and focus stays on
+  the canvas. Keys with Ctrl, Alt or Meta are left to the browser, so Ctrl + still zooms the page. Using a key stops
+  the terrain's auto-rotation, like a drag does.
+- While the canvas has keyboard focus, the status box at the bottom left gets one more line, "Arrow keys orbit ·
+  + and − zoom"; mouse and touch users never see it. The focus ring is drawn inside the canvas because the 3D view
+  clips anything outside it.
+- For screen readers the canvas is `role="application"` with `aria-roledescription="3D view"`, named "3D globe"
+  or "3D terrain: <region>", and described by the key hint and the status box text.
+
+How it was checked: scripted Playwright run in headless Chromium (WebGL through SwiftShader) at 1440 px (dark,
+Demo) and 375 px (light, Connected with the demo records standing in for live ones, since the sandbox has none),
+on the API-served site, plus 1440 and 375 px on the static site: one Tab from the top of `main` reaches the canvas;
+arrow keys change the globe and terrain picture (about 50 times the pixel change of an idle frame); `+` enters the
+Netherlands terrain with focus kept; `-` zooms the terrain out; Ctrl + `=` and other keys are not prevented; the
+next Tab stop is the first region chip and the hint goes away; back to globe resets the name; no console errors
+(the static site's only 404 is the expected `/api/v1/bootstrap`). Screenshots of every view at 1440 and 375 px,
+both themes, Demo and Connected, with the 3D canvas masked, match the base branch apart from 1–2/255 noise that
+also shows up between two runs of the base branch. axe was not re-run.
+
 ## Still open
 
 - Story: inactive chapters are dimmed with opacity (contrast about 2–3:1) until scrolled into view. Needs a
   design decision: keep the effect, dim less, or not dim text.
-- 3D globe and terrain: orbiting and zooming the camera is still mouse/touch only (the records list and region
-  buttons cover every marker and region). Not an AA blocker for reaching content, but worth keys later.
 - Screen-reader pass with NVDA and VoiceOver, and 200 %/400 % zoom checks.
