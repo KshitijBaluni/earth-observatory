@@ -217,14 +217,15 @@ const views = [
   globeView,
 ];
 /* GBIF datasets behind a source's records, most records first, each linked to its GBIF.org page (which gives
-   the dataset's own citation). Collapsed by default: a live run can hold dozens. */
+   the dataset's own citation). Named by title once the worker has looked it up, else by key. Collapsed by
+   default: a live run can hold dozens. */
 function attrDatasets(s) {
   const d = s.datasets || [],
     total = s.datasets_total || 0;
   if (!total) return "";
   const more =
     total > d.length ? `<li style="color:var(--mu)">Showing ${d.length} of ${total} datasets.</li>` : "";
-  return `<details style="margin-top:6px"><summary style="cursor:pointer">Datasets cited (${total})</summary><ul style="margin:6px 0 0;padding-left:18px;overflow-wrap:anywhere">${d.map((x) => `<li><a style="color:var(--bl)" href="${esc(x.url)}" target="_blank" rel="noopener">GBIF dataset ${esc(x.key)}</a> <span style="color:var(--mu)">(${x.records} record${x.records === 1 ? "" : "s"})</span></li>`).join("")}${more}</ul></details>`;
+  return `<details style="margin-top:6px"><summary style="cursor:pointer">Datasets cited (${total})</summary><ul style="margin:6px 0 0;padding-left:18px;overflow-wrap:anywhere">${d.map((x) => `<li><a style="color:var(--bl)" href="${esc(x.url)}" target="_blank" rel="noopener">${x.title ? esc(x.title) : `GBIF dataset ${esc(x.key)}`}</a> <span style="color:var(--mu)">(${x.records} record${x.records === 1 ? "" : "s"})</span></li>`).join("")}${more}</ul></details>`;
 }
 /* Attributions: one row per source that has records in the current mode (see refreshAttributions). */
 function attrPanel() {

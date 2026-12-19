@@ -112,6 +112,20 @@ class Occurrence(Record, Base):
     dataset_key: Mapped[str | None] = mapped_column(String(40), index=True)
 
 
+class GbifDataset(Base):
+    """A GBIF dataset's title, looked up once per dataset key so the attributions panel can name it.
+
+    Metadata about a source, not a record: it has no demo flag and is never shown on its own. Only the title
+    is kept; the dataset's citation text names its authors, so it is not stored (its GBIF.org page has it).
+    """
+
+    __tablename__ = "gbif_dataset"
+
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    title: Mapped[str] = mapped_column(String(300))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class Evidence(Record, Base):
     __tablename__ = "evidence"
     __table_args__ = (UniqueConstraint("source", "external_id"),)

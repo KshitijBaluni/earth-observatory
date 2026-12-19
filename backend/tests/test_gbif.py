@@ -10,14 +10,31 @@ from sqlalchemy import select
 
 from app.db import make_engine, make_sessionmaker, migrate
 from app.main import create_app
-from app.models import DataSource, Occurrence
+from app.models import DataSource, GbifDataset, Occurrence
 from app.seed.demo import seed_demo
-from app.sources.gbif import GbifAdapter, dataset_key
+from app.sources import gbif
+from app.sources.gbif import GbifAdapter, dataset_key, dataset_title
 
 SAMPLE = json.loads((Path(__file__).parent / "fixtures" / "gbif_occurrences_sample.json").read_text())
 EMPTY = {"offset": 0, "limit": 300, "endOfRecords": True, "count": 0, "results": []}
 VALID = [r for r in SAMPLE["results"] if r["species"] and "by-nc" not in r["license"]]
 TODAY = date(2026, 12, 15)
+DATASETS = sorted({r["datasetKey"] for r in VALID})
+DATASET_PATH = "/v1/dataset/"
+
+
+def title_of(key: str) -> str:
+    return f"Test dataset {key[:8]}"
+
+
+def is_dataset(request: httpx.Request) -> bool:
+    return request.url.path.startswith(DATASET_PATH)
+
+
+def dataset_response(request: httpx.Request) -> httpx.Response:
+    assert not request.url.query  # a plain registry lookup, no key or parameters
+    key = request.url.path.removeprefix(DATASET_PATH)
+    return httpx.Response(200, json={"key": key, "title": f"  {title_of(key)}\n", "citation": {"text": "x"}})
 
 
 @pytest.fixture
@@ -30,6 +47,8 @@ def factory(settings):
 
 
 def amazon_only(request: httpx.Request) -> httpx.Response:
+    if is_dataset(request):
+        return dataset_response(request)
     q = parse_qs(request.url.query.decode())
     assert set(q["license"]) == {"CC0_1_0", "CC_BY_4_0"}  # never asks for non-commercial data
     assert q["eventDate"][0] in {f"{a},{b}" for a, b in GbifAdapter(today=TODAY).windows()}
@@ -75,6 +94,8 @@ def test_request_budget_per_region(factory, settings):
     calls = []
 
     def never_ends(request):
+        if is_dataset(request):
+            return dataset_response(request)
         calls.append(request)
         return httpx.Response(200, json={**SAMPLE, "endOfRecords": False})
 
@@ -128,3 +149,62 @@ def test_dataset_key_must_be_a_uuid():
     assert dataset_key(None) is None
     assert dataset_key("") is None
     assert dataset_key("javascript:alert(1)") is None  # never linked from the panel
+
+
+def test_dataset_titles_are_looked_up_once_per_key(factory, settings):
+    lookups = []
+
+    def handler(request):
+        if is_dataset(request):
+            lookups.append(request.url.path)
+        return amazon_only(request)
+
+    with factory() as s:
+        adapter(handler).run(s, settings)
+        assert sorted(lookups) == [DATASET_PATH + k for k in DATASETS]
+        titles = {d.key: d.title for d in s.scalars(select(GbifDataset))}
+        assert titles == {k: title_of(k) for k in DATASETS}  # trimmed to one line; citation not stored
+        lookups.clear()
+        adapter(handler).run(s, settings)
+        assert lookups == []  # known datasets are not looked up again
+
+
+def test_failed_title_lookup_never_fails_the_ingest(factory, settings):
+    broken = DATASETS[0]
+
+    def handler(request):
+        if request.url.path == DATASET_PATH + broken:
+            return httpx.Response(404)
+        return amazon_only(request)
+
+    with factory() as s:
+        assert adapter(handler).run(s, settings) == len(VALID)  # occurrences still stored
+        assert {d.key for d in s.scalars(select(GbifDataset))} == set(DATASETS[1:])
+        adapter().run(s, settings)  # retried on the next run
+        assert s.get(GbifDataset, broken).title == title_of(broken)
+
+
+@pytest.mark.parametrize("body", [[], {"title": None}, {"title": 42}, {"title": "   "}, {}])
+def test_unusable_title_is_not_stored(factory, settings, body):
+    def handler(request):
+        return httpx.Response(200, json=body) if is_dataset(request) else amazon_only(request)
+
+    with factory() as s:
+        assert adapter(handler).run(s, settings) == len(VALID)
+        assert s.scalars(select(GbifDataset)).all() == []
+
+
+def test_title_lookups_are_capped_per_run(factory, settings, monkeypatch):
+    monkeypatch.setattr(gbif, "TITLE_LIMIT", 1)
+    with factory() as s:
+        adapter().run(s, settings)
+        assert len(s.scalars(select(GbifDataset)).all()) == 1
+        adapter().run(s, settings)
+        assert len(s.scalars(select(GbifDataset)).all()) == 2  # the rest follow on later runs
+
+
+def test_dataset_title_is_one_line_and_fits_the_column():
+    assert dataset_title("  Mangrove\n  survey\t2026 ") == "Mangrove survey 2026"
+    assert dataset_title(None) is None and dataset_title("") is None and dataset_title(7) is None
+    long = dataset_title("x" * 400)
+    assert len(long) == 300 and long.endswith("…")
