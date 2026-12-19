@@ -216,6 +216,16 @@ const views = [
   roadmapView,
   globeView,
 ];
+/* GBIF datasets behind a source's records, most records first, each linked to its GBIF.org page (which gives
+   the dataset's own citation). Collapsed by default: a live run can hold dozens. */
+function attrDatasets(s) {
+  const d = s.datasets || [],
+    total = s.datasets_total || 0;
+  if (!total) return "";
+  const more =
+    total > d.length ? `<li style="color:var(--mu)">Showing ${d.length} of ${total} datasets.</li>` : "";
+  return `<details style="margin-top:6px"><summary style="cursor:pointer">Datasets cited (${total})</summary><ul style="margin:6px 0 0;padding-left:18px;overflow-wrap:anywhere">${d.map((x) => `<li><a style="color:var(--bl)" href="${esc(x.url)}" target="_blank" rel="noopener">GBIF dataset ${esc(x.key)}</a> <span style="color:var(--mu)">(${x.records} record${x.records === 1 ? "" : "s"})</span></li>`).join("")}${more}</ul></details>`;
+}
 /* Attributions: one row per source that has records in the current mode (see refreshAttributions). */
 function attrPanel() {
   refreshAttributions();
@@ -227,7 +237,7 @@ function attrPanel() {
       : a === false
         ? `<p>Attributions could not be loaded from the server. Try again by reopening this page.</p>`
         : a.length
-          ? `<ul style="list-style:none;padding:0;margin:0">${a.map((s) => `<li style="padding:10px 0;border-top:1px solid var(--ln)"><b>${s.url ? `<a style="color:var(--bl)" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(name(s))}</a>` : esc(name(s))}</b><br>${esc(s.credit || "—")}<br><span style="color:var(--mu)">Licence: ${s.licences.map((l) => `${esc(l.licence)} (${l.records} ${s.kind === "imagery" ? "image" : "record"}${l.records === 1 ? "" : "s"})`).join("; ")}</span></li>`).join("")}</ul>`
+          ? `<ul style="list-style:none;padding:0;margin:0">${a.map((s) => `<li style="padding:10px 0;border-top:1px solid var(--ln)"><b>${s.url ? `<a style="color:var(--bl)" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(name(s))}</a>` : esc(name(s))}</b><br>${esc(s.credit || "—")}<br><span style="color:var(--mu)">Licence: ${s.licences.map((l) => `${esc(l.licence)} (${l.records} ${s.kind === "imagery" ? "image" : "record"}${l.records === 1 ? "" : "s"})`).join("; ")}</span>${attrDatasets(s)}</li>`).join("")}</ul>`
           : `<p>No records are held in this mode, so no data credit is needed.</p>`;
   return `<div class="pn"><h2>Attributions</h2><p style="color:var(--mu);margin-top:0">Credits for the records in ${mode === "live" ? "Connected" : "Demo"} mode${mode === "live" ? " and the satellite images cached for them, built from the licence stored on each record and image" : ", built from the licence stored on each record"}. Per-record credit, such as a GBIF rights holder, is shown in each record's panel. This is a summary: each provider's own terms apply.</p>${body}<p style="color:var(--mu);margin-bottom:0"><b>Software and fonts.</b> three.js r128 (MIT licence); Inter typeface (SIL Open Font Licence 1.1).</p></div>`;
 }

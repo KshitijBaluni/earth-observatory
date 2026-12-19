@@ -108,6 +108,8 @@ class Occurrence(Record, Base):
     basis: Mapped[str | None] = mapped_column(String(60))
     observed_on: Mapped[date | None] = mapped_column(Date)
     invasive: Mapped[bool | None] = mapped_column(Boolean)  # None = not reported by the source
+    # GBIF dataset the record belongs to (UUID); groups dataset credits on the attributions panel
+    dataset_key: Mapped[str | None] = mapped_column(String(40), index=True)
 
 
 class Evidence(Record, Base):

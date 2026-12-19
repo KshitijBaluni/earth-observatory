@@ -6,6 +6,8 @@ from app.seed.demo import DEMO_FILE, DEMO_LICENCE
 
 DEMO = json.loads(DEMO_FILE.read_text())
 
+DS_A = "50c9509d-22c7-4a22-a47d-8c48425ef4a7"
+DS_B = "94596968-b143-4622-9b66-01a733bccc33"
 DEMO_ROWS = sum(len(DEMO[k]) for k in ["alerts", "restoration", "human_activity", "biodiversity", "evidence"])
 
 
@@ -31,6 +33,7 @@ def _add_live_rows(client):
                     external_id=str(i),
                     licence=licence,
                     species="Rhizophora mangle",
+                    dataset_key=[DS_A, DS_B, DS_A, None][i],
                 )
             )
         s.commit()
@@ -47,6 +50,8 @@ def test_demo_mode_credits_only_the_demo_dataset(client):
             "credit": body["sources"][0]["credit"],
             "records": DEMO_ROWS,
             "licences": [{"licence": DEMO_LICENCE, "records": DEMO_ROWS}],
+            "datasets": [],
+            "datasets_total": 0,
         }
     ]
     assert "demo" in body["sources"][0]["credit"].lower()
@@ -76,6 +81,27 @@ def test_live_mode_groups_stored_licences_per_source(client):
     assert firms["records"] == 3
     assert firms["licences"] == [{"licence": "NASA open data (no restrictions)", "records": 3}]
     assert "NASA FIRMS" in firms["credit"]
+    assert firms["datasets"] == [] and firms["datasets_total"] == 0
+
+
+def test_live_mode_lists_gbif_datasets_most_records_first(client):
+    _add_live_rows(client)
+    gbif = next(s for s in client.get("/api/v1/attributions").json()["sources"] if s["source"] == "GBIF")
+    assert gbif["datasets"] == [
+        {"key": DS_A, "url": f"https://www.gbif.org/dataset/{DS_A}", "records": 2},
+        {"key": DS_B, "url": f"https://www.gbif.org/dataset/{DS_B}", "records": 1},
+    ]  # a record without a dataset key is counted under its licence but lists no dataset
+    assert gbif["datasets_total"] == 2
+
+
+def test_dataset_list_is_capped_but_the_total_is_not(client, monkeypatch):
+    from app.api import routes
+
+    monkeypatch.setattr(routes, "DATASET_LIMIT", 1)
+    _add_live_rows(client)
+    gbif = next(s for s in client.get("/api/v1/attributions").json()["sources"] if s["source"] == "GBIF")
+    assert [d["key"] for d in gbif["datasets"]] == [DS_A]
+    assert gbif["datasets_total"] == 2
 
 
 def test_attributions_route_is_not_taken_as_a_collection(client):

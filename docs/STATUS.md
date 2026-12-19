@@ -128,5 +128,6 @@ quadrantChart
   at ≤ 800 px (#47); 3D markers are reachable from the terrain records list (nightly 2026-12-19). Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - No real screen-reader test yet (#4).
 - Attributions: the panel on the Data sources view (#40) is built from stored licences and, in Connected mode,
-  credits cached Copernicus imagery with its data years (#46). Still open on #19: the source of the world map outline.
+  credits cached Copernicus imagery with its data years (#46) and lists every GBIF dataset behind the live species
+  records, linked to its GBIF.org page (nightly 2026-12-19). Still open on #19: the source of the world map outline.
 - `iucn_status` stays empty by design (IUCN terms bar commercial use).

@@ -145,7 +145,7 @@ backend/
     jobs/run_once.py   # run one source now from the command line
     seed/demo.py       # loads demo_data.json, flagged is_demo=true
     seed/demo_data.json  # generated from frontend/js/data/demo.js
-  alembic/             # migrations (0001 initial schema)
+  alembic/             # migrations 0001–0004 (0004: occurrence.dataset_key)
   tests/
   pyproject.toml, uv.lock
 frontend/
@@ -187,7 +187,7 @@ Every row keeps `source`, `external_id`, `fetched_at`, `licence`, `is_demo`. `(s
 - `alert`: category, type, area_ha, confidence, lat, lon, observed_at, status, region_id
 - `restoration_site`: name, area_ha, start, progress, field_status, ndvi, geometry
 - `human_activity`: name, reference, obligation, open_questions, geometry
-- `occurrence`: species, iucn_status, basis, observed_at, lat, lon
+- `occurrence`: species, iucn_status, basis, observed_at, lat, lon, dataset_key (GBIF dataset UUID, for dataset credits)
 - `evidence`: category, link_type, link_id, org, url, method, confidence, status, reviewer, notes, version
 - `imagery_asset`: record_id (alert or site), provider, kind (truecolor/ndvi), period (before/after), window_from, window_to, licence, attribution, scene_id, captured_at, cloud_pct, file_path. Unique on (record_id, kind, period).
 - `source_run`: source, started_at, finished_at, rows_added, error (ingest log, shown on the Data sources view)
@@ -201,7 +201,8 @@ GET  /api/v1/{alerts|restoration|human-activity|biodiversity|evidence}?mode=&reg
 GET  /api/v1/{collection}/{id}                                                                         (phase 0)
 GET  /api/v1/sources                            # state, configured, interval, last run (UTC)    (phase 1 ✅)
 GET  /api/v1/alerts?category=&since=&bbox=      # extra filters                                   (phase 1)
-GET  /api/v1/attributions?mode=demo|live      # credits + licence counts per source, + imagery (phase 4 ✅, #19)
+GET  /api/v1/attributions?mode=demo|live      # credits + licence counts per source, GBIF datasets,
+                                                 # + imagery (phase 4 ✅, #19)
 GET  /api/v1/imagery/{alert_id}                 # the 4 thumbnails, windows, scenes, attribution  (phase 2 ✅)
 GET  /api/v1/imagery/{alert_id}/{truecolor|ndvi}/{before|after}.png
                                                  # PNG; renders on first request, then cached;    (phase 2 ✅)
@@ -218,7 +219,7 @@ POST /api/v1/admin/ingest/{source}              # Bearer ADMIN_TOKEN; runs in ba
 | # | Source | What | Access | Notes |
 |---|---|---|---|---|
 | 1 ✅ | NASA FIRMS | Active fire detections | Free `MAP_KEY`. `GET /api/area/csv/{KEY}/{SOURCE}/{bbox}/{days}` | Built: `app/sources/firms.py`. VIIRS NOAA-20 + NOAA-21 (Suomi NPP NRT stopped 2026-11-02), 2-day window every 3 h = 20 transactions per run (limit 5,000 / 10 min). Key is in the URL path: httpx request logging is silenced and errors are redacted. Forces IPv4 (FIRMS IPv6 times out on some networks). |
-| 2 ✅ | GBIF | Species occurrences | No key for reads. `api.gbif.org/v1/occurrence/search` | Built: `app/sources/gbif.py`. Daily, last 30 days in 7-day windows newest first (results come oldest first), max 600 records / 6 requests per region, retries 429/5xx. Only CC0 1.0 and CC BY 4.0, checked again per record; licence and rights holder stored and shown with each live record. Not stored: GBIF's IUCN category (IUCN terms) and observer names (personal data). Invasive is unknown unless the record says so. |
+| 2 ✅ | GBIF | Species occurrences | No key for reads. `api.gbif.org/v1/occurrence/search` | Built: `app/sources/gbif.py`. Daily, last 30 days in 7-day windows newest first (results come oldest first), max 600 records / 6 requests per region, retries 429/5xx. Only CC0 1.0 and CC BY 4.0, checked again per record; licence and rights holder stored and shown with each live record; dataset key stored for the dataset list on the Attributions panel. Not stored: GBIF's IUCN category (IUCN terms) and observer names (personal data). Invasive is unknown unless the record says so. |
 | 3 | Global Forest Watch Data API | Integrated deforestation alerts, tree-cover loss | API key, `x-api-key` header. `POST /dataset/gfw_integrated_alerts/latest/query/json` with SQL + geometry | Confidence low/nominal/high maps to ours. Integrated alerts listed as CC BY 4.0 (RADD confirmed CC BY 4.0); confirm GLAD-L/GLAD-S2 terms before launch. |
 | 4 ✅ | Copernicus Data Space (Sentinel-1/2) | Imagery, NDVI, water indices | Free account → OAuth client (client credentials). Process API at `sh.dataspace.copernicus.eu` with the CDSE token URL | Built: `app/imagery.py`, `app/api/imagery.py`. Sentinel-2 L2A, least-cloudy scene (≤ 60 % cloud) in 60 days before / up to 30 days after the alert date, 256 px ≈ 2.8 km square. Before each render the CDSE Catalog API picks the main scene (least cloudy, ties most recent) and stores its id, capture time and cloud %; no scene means no render, and a Catalog failure still renders without metadata. Rendered on first request, cached on the data volume (`IMAGERY_DIR`), capped by `IMAGERY_DAILY_LIMIT` (default 200/day). Optional worker pre-render (`app/jobs/prerender.py`, off by default): with `IMAGERY_PRERENDER_PER_RUN` > 0, each hourly run renders that many true-colour thumbnails of live alerts from the last 7 days (highest confidence, then newest; "after" only once the alert is 5 days old, since cached images are never re-rendered), and never uses more than half the daily limit, so on-demand views keep the rest. NDVI is never pre-rendered. Live alerts only. Shown in the record panel of live alerts in Connected mode (#37): before/after true colour loads with the panel, with scene date, cloud % and the Copernicus credit; NDVI loads only when the user clicks "Show vegetation index". Demo alerts and the static site never request imagery. Default sentinelhub-py URLs do not work for CDSE: both are settings (`CDSE_BASE_URL`, `CDSE_TOKEN_URL`). Sentinel data is free for commercial use with credit. The free processing quota is capped; production volume moves to paid Sentinel Hub (CREODIAS). |
 | 5 | PDOK (NL) | Boundaries, land use | No key. OGC API / WFS | Mostly CC0 / CC BY. |
@@ -235,7 +236,9 @@ The product will be commercial, so every source must allow commercial use.
 - Store `licence` and attribution on every row. Show an attributions page in the app (e.g. "Contains modified Copernicus Sentinel data [year]", "NASA FIRMS", GBIF dataset citations, "Global Forest Watch / WRI").
   Built (#19) as the Attributions panel on the Data sources view: `/api/v1/attributions` groups the licence stored on
   each row by source, for the current mode only, with the adapter's credit text. Per-record credit (GBIF rights holder)
-  stays in the record panel. Without a backend it credits the inline demo data only. In Connected mode it also credits
+  stays in the record panel. For GBIF it also lists each dataset behind the records (`occurrence.dataset_key`,
+  most records first, up to 100 plus the total), linked to its GBIF.org page, which gives the dataset's own citation.
+  Without a backend it credits the inline demo data only. In Connected mode it also credits
   cached satellite images (one `imagery_asset` row each) with the years of their data, e.g. "Contains modified
   Copernicus Sentinel data 2025, 2026". Images have no demo flag: they exist for live alerts only.
 - Re-check each provider's terms before launch and on each new source. Record the check in the source's adapter docstring.
