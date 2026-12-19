@@ -200,7 +200,10 @@ GET  /api/v1/bootstrap?mode=demo|live          # everything the current UI needs
 GET  /api/v1/{alerts|restoration|human-activity|biodiversity|evidence}?mode=&region=&limit=&offset=   (phase 0)
 GET  /api/v1/{collection}/{id}                                                                         (phase 0)
 GET  /api/v1/sources                            # state, configured, interval, last run (UTC)    (phase 1 ✅)
-GET  /api/v1/alerts?category=&since=&bbox=      # extra filters                                   (phase 1)
+GET  /api/v1/alerts?category=&since=&bbox=      # extra filters, combine with mode/region/paging  (phase 1 ✅, #54)
+                                                 # category: comma-separated; since: ISO date, inclusive;
+                                                 # bbox: west,south,east,north (west > east crosses 180°);
+                                                 # 422 on bad input or on other collections
 GET  /api/v1/attributions?mode=demo|live      # credits + licence counts per source, GBIF datasets,
                                                  # + imagery (phase 4 ✅, #19)
 GET  /api/v1/imagery/{alert_id}                 # the 4 thumbnails, windows, scenes, attribution  (phase 2 ✅)
@@ -268,7 +271,7 @@ docker compose up -d --build
 | Phase | Scope | Status (2026-12-18) |
 |---|---|---|
 | 0 Scaffold | FastAPI, SQLite, Alembic, Compose, demo seed, UI reads `/api`, Pages fallback | ✅ done |
-| 1 First live data | FIRMS ✅, GBIF ✅, Connected mode ✅, source status ✅, frontend split #3 ✅ | GitHub agent #11 waits on owner |
+| 1 First live data | FIRMS ✅, GBIF ✅, Connected mode ✅, source status ✅, frontend split #3 ✅, alert filters #54 ✅ | GitHub agent #11 waits on owner |
 | 2 Forest + imagery | GFW alerts #2; Copernicus thumbnails per alert #12 | #12: imagery API ✅, scene metadata ✅, record panel ✅, worker pre-render ✅; real-credential check waits on owner; #2 blocked |
 | 3 Context layers | PDOK #13, Mangrove Watch #14, restoration NDVI #15 | all blocked on owner (licence, network, data) |
 | 4 Hardening | login #17, backups #18, deploy #16, attributions #19, vendor CDN #20, accessibility #4 | #18 backups ✅ (profile `backup`; bucket still to choose); #20 vendored ✅; #19 attributions panel ✅; #4 two passes ✅; #16, #17 blocked |
