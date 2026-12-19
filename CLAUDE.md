@@ -42,3 +42,4 @@ Shared with GitHub Copilot under `.github/`; `.claude/agents` and `.claude/skill
 - Don't refactor the frontend ad hoc. The split plan lives on issue #3; larger restructuring (ES modules, a framework) needs its own proposal first.
 - One change per PR. Branches: `feat/`, `fix/`, `docs/`.
 - When running as the GitHub agent: open a PR, never push to `main`, never merge. Keep the PR scoped to the issue.
+- Nightly agent with no eligible issue (all `needs-owner`, or already in an open PR): pick the next planned, unbuilt item in `docs/ARCHITECTURE.md` (Phases table, API list, Data sources table, Deploy flow), in phase order, that needs no owner decision, key, licence check or blocked host. Open an issue for it (same milestone and labels as its phase, body says it came from the plan), then build it as usual. Never invent features outside the plan; if nothing planned is unblocked, say so in the report.
