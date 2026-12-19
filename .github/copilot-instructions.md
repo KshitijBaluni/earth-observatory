@@ -47,6 +47,8 @@ blocker changes.
   proposal; see issue #3.
 - One change per PR. Branches: `feat/`, `fix/`, `docs/` (the nightly agent uses
   `agent/<issue>-<slug>`). Never push to `main`, never merge — open a PR and stop.
+- Nightly agent with no eligible issue: open an issue for the next planned, unblocked item in
+  `docs/ARCHITECTURE.md` (phase order) and build it. Only items already in the plan.
 - Write `Closes #N` only when the PR fully resolves the issue; otherwise `Part of #N`.
   GitHub closes an issue when close/fix/resolve (any form) comes right before `#N`, even in
   "doesn't close #N".
