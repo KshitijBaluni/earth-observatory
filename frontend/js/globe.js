@@ -198,6 +198,7 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
         ex: 1.4,
         busy: !1,
         hover: null,
+        fm: null,
       };
       let x = 0,
         k = !0,
@@ -1011,19 +1012,31 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
           n = HAN(e);
         J.innerHTML = `<b>${R[t][1]}</b> · ${R[t][0]} · ${R[t][4] || ""}<br>${e.length} alerts${e.length > 80 ? " (one marker per area cell)" : ""} · ${n} ha flagged<br><span>Relief is procedural, not real elevation. Coastlines and borders are real. Drag to orbit, scroll or pinch to zoom, tap markers.</span>`;
       }
+      /* Terrain records list: the keyboard and screen-reader path to the 3D markers (#4). One Tab stop; the
+         arrow keys, Home and End move between records. Focusing a record centres the terrain on its marker
+         (when it has one: thinned live markers may not) and shows its tooltip; Enter opens the record. Items
+         follow the layer chips. At <= 700 px the list is visually hidden until keyboard focus enters it. */
+      const GPK = { alert: "al", restoration: "re", human: "hu", bio: "bi" },
+        GPC = { re: "var(--gr)", hu: "var(--rd)", bi: "var(--bl)" };
       function at() {
-        if ("terrain" !== v.mode) return void (K.hidden = !0);
+        if ("terrain" !== v.mode) return ((K.hidden = !0), (K.innerHTML = ""), void gpShow(null));
         const t = v.reg,
-          e = [...AL, ...RE, ...HI].filter((e) => e.rk === t);
-        ((K.hidden = !1),
+          e = [...AL, ...RE, ...HI, ...BI].filter((e) => e.rk === t);
+        ((v.fm = null),
+          (K.hidden = !1),
+          K.setAttribute("role", "region"),
+          K.setAttribute("aria-labelledby", "gp-h"),
+          K.setAttribute("aria-describedby", "gp-k"),
           (K.innerHTML =
-            `<h4>${R[t][1]}: records</h4>` +
+            `<h2 id="gp-h">${esc(R[t][1])}: records</h2><p class="sr" id="gp-k">Up and down arrow keys move between records and show each one on the terrain. Enter opens the record.</p><ul>` +
             e
-              .map(
-                (t) =>
-                  `<button data-id="${t.id}"><i style="background:${"alert" === t.kind ? ("Unresolved" === t.status ? "var(--rd)" : "var(--am)") : "restoration" === t.kind ? "var(--gr)" : "var(--rd)"}"></i><span><b>${t.id}</b>${esc(t.type || t.name || "")}</span></button>`,
-              )
-              .join("")),
+              .map((t) => {
+                const e = GPK[t.kind];
+                return `<li data-k="${e}"><button data-id="${esc(t.id)}" tabindex="-1"><i style="background:${"al" === e ? ("Unresolved" === t.status ? "var(--rd)" : "var(--am)") : GPC[e]}"></i><span><b>${esc(t.id)}</b>${esc(t.type || t.name || t.species || "")}<span class="sr">, ${et[e]}</span></span></button></li>`;
+              })
+              .join("") +
+            `</ul><p class="gp0" hidden>No records on the layers shown.</p>`),
+          gpSync(),
           (K.onclick = (t) => {
             const e = t.target.closest("[data-id]");
             if (!e) return;
@@ -1034,7 +1047,41 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
               (V.ty = n.grp.position.y),
               (V.dist = Math.min(V.dist, 6.5))),
               openD(e.dataset.id));
+          }),
+          (K.onkeydown = (t) => {
+            const e = [...K.querySelectorAll("li:not([hidden]) button")],
+              n = e.indexOf(document.activeElement),
+              a = { ArrowDown: n + 1, ArrowUp: n - 1, Home: 0, End: e.length - 1 }[t.key];
+            n < 0 || null == a || (t.preventDefault(), e[Math.max(0, Math.min(e.length - 1, a))].focus());
           }));
+      }
+      (K.addEventListener("focusin", (t) => {
+        const e = t.target.closest("[data-id]");
+        e && (gpRove(e), gpShow(e.dataset.id));
+      }),
+        K.addEventListener("focusout", (t) => {
+          K.contains(t.relatedTarget) || gpShow(null);
+        }));
+      function gpRove(t) {
+        (K.querySelectorAll("button[data-id]").forEach((t) => (t.tabIndex = -1)), t && (t.tabIndex = 0));
+      }
+      function gpSync() {
+        const t = [...K.querySelectorAll("li[data-k]")];
+        t.forEach((t) => (t.hidden = !v.L[t.dataset.k]));
+        const e = t.filter((t) => !t.hidden).map((t) => t.firstChild),
+          n = K.querySelector(".gp0");
+        (n && (n.hidden = e.length > 0),
+          e.some((t) => 0 === t.tabIndex) || gpRove(e[0]),
+          v.fm && !v.L[v.fm.kind] && gpShow(null));
+      }
+      function gpShow(t) {
+        const e = t && A && A.mk.find((e) => e.it.id === t && v.L[e.kind]);
+        if (((v.fm = e || null), !e)) return void (_.style.display = "none");
+        ((V.tx = e.grp.position.x),
+          (V.tz = e.grp.position.z),
+          (V.ty = e.grp.position.y),
+          (V.dist = Math.min(V.dist, 6.5)),
+          yt(0, 0, e.it, e.kind));
       }
       function ot() {
         (document
@@ -1246,12 +1293,11 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
                 ? ((v.L.cl = a ? 1 : 0), void (z && (z.visible = a)))
                 : ((v.L[n] = a ? 1 : 0),
                   (j[n].visible = a),
-                  void (
-                    A &&
+                  A &&
                     A.mk.forEach((t) => {
                       t.kind === n && (t.grp.visible = a);
-                    })
-                  ))
+                    }),
+                  void ("terrain" === v.mode && gpSync()))
           );
         }),
         ($("#gback").onclick = function () {
@@ -1369,7 +1415,16 @@ const { globeView: globeView, initGlobe: initGlobe } = (() => {
               a = V.tx + V.dist * t * Math.sin(V.az),
               o = V.ty + V.dist * Math.cos(V.pol),
               i = V.tz + V.dist * t * Math.cos(V.az);
-            if ((W.position.set(a, o, i), W.lookAt(V.tx, V.ty, V.tz), A.water)) {
+            if ((W.position.set(a, o, i), W.lookAt(V.tx, V.ty, V.tz), v.fm)) {
+              /* keep the focused record's tooltip on its marker while the camera moves */
+              (W.updateMatrixWorld(), v.fm.grp.getWorldPosition(Ht), (Ht.y += 0.3), Ht.project(W));
+              const t = Ht.z < 1 && Math.abs(Ht.x) < 1 && Math.abs(Ht.y) < 1;
+              ((_.style.display = t ? "block" : "none"),
+                t &&
+                  ((_.style.left = ((Ht.x + 1) / 2) * r.clientWidth + "px"),
+                  (_.style.top = ((1 - Ht.y) / 2) * r.clientHeight + "px")));
+            }
+            if (A.water) {
               const t = A.water.geometry.attributes.position,
                 e = A.water.userData.base;
               for (let a = 0; a < t.count; a++) {
