@@ -1257,6 +1257,10 @@ dl {
   text-align: center;
   padding: 20px;
 }
+/* Wraps the region chips and layer chips. No box on wide screens; a stacked column at <= 700 px. */
+.gv .gtop {
+  display: contents;
+}
 .gv .gtl,
 .gv .gtr,
 .gv .gbr,
@@ -1449,15 +1453,29 @@ dl {
   vertical-align: middle;
 }
 @media (max-width: 700px) {
-  .gv .gtl {
+  /* Region chips, then layer chips, stacked so they never overlap however many rows they wrap to. */
+  .gv .gtop {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: absolute;
+    top: 10px;
+    left: 10px;
     right: 10px;
-    top: 48px;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .gv .gtop > * {
+    pointer-events: auto;
+  }
+  .gv .gtl,
+  .gv .gtr {
+    position: static;
   }
   .gv .gtr {
     flex-direction: row;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    left: 10px;
+    justify-content: flex-start;
   }
   /* Records list: out of sight for touch users, shown as an overlay while keyboard focus is inside it. */
   .gv .gpanel:not(:focus-within) {
