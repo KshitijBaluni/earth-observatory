@@ -1,6 +1,6 @@
 # Status, risks and issues
 
-Snapshot: **2026-12-19**, `main` at `e97633c`. Design and diagrams of the system: [ARCHITECTURE.md](ARCHITECTURE.md).
+Snapshot: **2026-12-21**, `main` at `866134c`. Design and diagrams of the system: [ARCHITECTURE.md](ARCHITECTURE.md).
 Update this file when a phase, risk or blocker changes. Nightly progress is in the `Nightly report` issues.
 
 ## Progress
@@ -26,11 +26,11 @@ gantt
 | Phase | Closed | Open | Left to do |
 |---|---|---|---|
 | 0 Scaffold | 2 | 0 | — |
-| 1 First live data | 14 | 1 | #11 GitHub agent (owner: secret) |
-| 2 Forest + imagery | 4 | 2 | #12 imagery: built, needs one test with real CDSE credentials (owner); #2 GFW (blocked) |
+| 1 First live data | 16 | 1 | #11 GitHub agent (owner: secret) |
+| 2 Forest + imagery | 5 | 2 | #12 imagery: built, needs one test with real CDSE credentials (owner); #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
-| 4 Hardening | 7 | 4 | #4 rest (Story contrast decision: owner; screen-reader pass: needs a person), #19 rest (world outline source: owner); #56 image → GHCR in review; #16 SSH deploy (needs VPS), #17 blocked |
-| 5 In-product AI | 0 | 1 | #21: design proposal in [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md); build waits on owner decisions (budget, key, model, data handling) |
+| 4 Hardening | 18 | 4 | #4 rest (Story contrast decision: owner; screen-reader pass: needs a person), #19 rest (world outline source: owner); #16 SSH deploy (needs VPS; image → GHCR done), #17 blocked |
+| 5 In-product AI | 1 | 1 | #21: design proposal in [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md); build waits on owner decisions (budget, key, model, data handling) |
 
 ## What shipped (on `main`)
 
@@ -56,12 +56,18 @@ gantt
 | #46 | Attributions panel credits cached Copernicus imagery (#19 continues) |
 | #47 | Scrolling tables reachable with the keyboard at ≤ 800 px (#4 continues) |
 | #48 | Phase 5 design proposal: [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md) (#21) |
+| #49, #52, #53 | Keyboard access to every 3D terrain marker, phone-width chip layout, arrow/zoom keys for the 3D camera (#4 continues) |
+| #51, #62 | Attributions panel lists the GBIF datasets behind live species records (migration 0004), named by title (migration 0005) (#19 continues) |
+| #57 | Nightly agent picks the next planned item when no issue is eligible |
+| #58 | `/api/v1/alerts` filters: `category`, `since`, `bbox` (closes #54) |
+| #60 | Planning view "What is real" table brought up to date (closes #55) |
+| #61 | CI publishes the image to GHCR on every merge to `main` (closes #56; first run passed 2026-12-20) |
 
 Live demo (static, demo data): https://kshitijbaluni.github.io/earth-observatory/
 
 ## Open PRs
 
-None on `main` beyond #48: everything up to it is merged. Tonight's PRs are listed in the `Nightly report` issue.
+None: everything up to #62 is merged. Each night's PRs are listed in that night's `Nightly report` issue.
 
 ## Blocked on the owner
 
@@ -78,15 +84,15 @@ flowchart LR
   N --> I2 & I13 & I14
   V --> I16["#16 deploy pipeline"]
   K --> I11["#11 GitHub agent"] & P32x["#12 CDSE OAuth client<br/>(real test)"] & P34x["Backup bucket + keys (#34)"]
-  C --> I15["#15 real restoration sites"] & I17["#17 sign-in method"] & A4["#4 Story dimmed chapters"] & I21["#21 AI: go/no-go, budget,<br/>key, model"]
+  C --> I15["#15 real restoration sites"] & I17["#17 sign-in method"] & A4["#4 Story dimmed chapters"] & A19["#19 world outline source"] & I21["#21 AI: go/no-go, budget,<br/>key, model"]
   I16 --> LIVE[Public Connected mode<br/>+ scheduled ingest]
   classDef b fill:#f8d7da,stroke:#c62828,color:#111
-  class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4,I21 b
+  class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4,A19,I21 b
 ```
 
-Unblocked work left: none that the agent can finish alone. Keyboard access to 3D markers and the 3D camera (#4) is in tonight's PRs;
-the rest of #4 needs the owner's Story decision and a person with a screen reader. #21's design is proposed;
-building it waits on the owner. The nightly agent has no work after tonight unless some of these are decided.
+Unblocked work left: none that the agent can finish alone. Every open issue now carries `needs-owner`, including
+#4 (Story decision, screen-reader pass) and #19 (world outline source). #21's design is proposed; building it waits
+on the owner. The nightly agent has no work unless some of these are decided or new issues are filed.
 
 ## Risks
 
@@ -110,24 +116,27 @@ quadrantChart
 
 | # | Risk | Likelihood | Impact | Mitigation | Track |
 |---|---|---|---|---|---|
-| R1 | **No server.** Ingest runs only by hand on the owner's machine; Connected mode isn't public; data goes stale. | High | High | Choose a VPS; deploy with `compose.yaml` (worker included). Once #56 merges, CI publishes the image to GHCR on every merge, so the server only pulls. | #16 |
+| R1 | **No server.** Ingest runs only by hand on the owner's machine; Connected mode isn't public; data goes stale. | High | High | Choose a VPS; deploy with `compose.yaml` (worker included). CI already publishes the image to GHCR on every merge (#61), so the server only pulls. The GHCR package starts private: make it public or give the VPS a read token. | #16 |
 | R2 | ✅ **Resolved 2026-12-17** (#34). `env_file` on `main` was a mapping that the Compose spec rejects, so `docker compose up` failed. CI only built the image, so it wasn't caught. | — | — | Fixed. Still worth adding a `docker compose config` step to CI. | #34 |
 | R3 | ✅ **Resolved 2026-12-16.** `main` had no branch protection. Now protected for everyone, admins included: PR required (0 approvals), the 4 CI checks must pass, no force-push or deletion. New required CI jobs must be added to the protection by hand. | — | — | Done. | — |
 | R4 | **Public repo, unattended agent.** Anyone can comment on issues the nightly agent reads (prompt injection). No connectors are attached, which limits the damage. | Medium | High | Tell the agent to act only on the owner's comments. Branch protection (R3) stops it reaching `main` without a PR. | — |
-| R5 | **Integrations never run for real.** CDSE imagery (#32, #33, #42, now on `main`) and S3 backups (#34) were tested against mocks only; the agent's sandbox can't reach those hosts. | High | Medium | One manual test with real credentials: check one live alert's thumbnails against its location. | #12, #34 |
+| R5 | **Integrations never run for real.** CDSE imagery (#32, #33, #42), S3 backups (#34) and GBIF dataset titles (#62) were tested against mocks only; the agent's sandbox can't reach those hosts. | High | Medium | One manual test with real credentials: check one live alert's thumbnails against its location. One real GBIF run, then check dataset titles on the Attributions panel. | #12, #34, #19 |
 | R6 | **Licences not confirmed** for GFW components, PDOK datasets, Mangrove Watch; CDSE terms page wasn't readable from the sandbox. Commercial use depends on it. | Medium | Very high | Owner checks the official terms and records them on each issue. | #2, #13, #14 |
 | R7 | **Backups not switched on.** Litestream is on `main` (#34) but no bucket is chosen, so SQLite lives on one volume. | Low (no server yet) | High | Pick a bucket and add its keys before the first deploy. | #34 |
 | R8 | **Imagery spends free CDSE quota** on a public endpoint. | Medium | Medium | Daily cap `IMAGERY_DAILY_LIMIT`; demo alerts never render; NDVI only on click; pre-render off by default and capped at half the daily limit. | #12 |
 | R9 | ✅ **Resolved 2026-12-17** (#41). three.js and Inter are served from `frontend/vendor/`; no CDN or Google Fonts requests. | — | — | Done. A test fails if a CDN link returns. | #20 |
-| R10 | **Agent work queue empty.** 7 issues wait on the owner. | High | Low | Decide the blockers above. | `needs-owner` |
+| R10 | **Agent work queue empty.** All 11 open issues wait on the owner. | High | Low | Decide the blockers above. | `needs-owner` |
 
 ## Known issues
 
 - Story view: dimmed chapters fail AA contrast (the bulk of the remaining axe findings). Decision needed on #4.
   Heading order, table-row buttons and the search combobox are fixed (#39); scrolling tables are keyboard-reachable
-  at ≤ 800 px (#47); 3D markers are reachable from the terrain records list and the 3D camera has keys (nightly 2026-12-19). Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
+  at ≤ 800 px (#47); 3D markers are reachable from the terrain records list and the 3D camera has keys (#49, #53). Details: [ACCESSIBILITY.md](ACCESSIBILITY.md).
 - No real screen-reader test yet (#4).
 - Attributions: the panel on the Data sources view (#40) is built from stored licences and, in Connected mode,
   credits cached Copernicus imagery with its data years (#46) and lists every GBIF dataset behind the live species
-  records, linked to its GBIF.org page (nightly 2026-12-19), named by title once the worker has looked it up (nightly 2026-12-20). Still open on #19: the source of the world map outline.
+  records, linked to its GBIF.org page (#51), named by title once the worker has looked it up (#62). Still open on #19: the source of the world map outline.
 - `iucn_status` stays empty by design (IUCN terms bar commercial use).
+- Docs drift: the Data model section in [ARCHITECTURE.md](ARCHITECTURE.md#data-model) lists `region.bbox` and a
+  `geometry` column on restoration sites and human activity; `models.py` has neither. Owner to decide: fix the doc,
+  or file the work.
