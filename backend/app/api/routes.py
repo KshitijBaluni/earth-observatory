@@ -18,6 +18,7 @@ from app.models import (
     Alert,
     DataSource,
     Evidence,
+    GbifDataset,
     HumanActivity,
     ImageryAsset,
     Occurrence,
@@ -230,17 +231,21 @@ def _datasets(session: Session, mode: Mode) -> dict[str, list[dict[str, Any]]]:
     """GBIF datasets per source with their record counts, most records first.
 
     GBIF asks users to credit the datasets records come from; each dataset's page on GBIF.org gives its
-    citation, so the panel links there. Only occurrences carry a dataset key today.
+    citation, so the panel links there. Only occurrences carry a dataset key today. `title` comes from
+    `gbif_dataset` (filled by the GBIF adapter) and is None until the dataset has been looked up.
     """
     q = (
-        select(Occurrence.source, Occurrence.dataset_key, func.count())
+        select(Occurrence.source, Occurrence.dataset_key, GbifDataset.title, func.count())
+        .outerjoin(GbifDataset, GbifDataset.key == Occurrence.dataset_key)
         .where(Occurrence.is_demo.is_(mode == "demo"), Occurrence.dataset_key.is_not(None))
-        .group_by(Occurrence.source, Occurrence.dataset_key)
+        .group_by(Occurrence.source, Occurrence.dataset_key, GbifDataset.title)
         .order_by(Occurrence.source, func.count().desc(), Occurrence.dataset_key)
     )
     out: dict[str, list[dict[str, Any]]] = {}
-    for source, key, n in session.execute(q):
-        out.setdefault(source, []).append({"key": key, "url": GBIF_DATASET_URL + key, "records": n})
+    for source, key, title, n in session.execute(q):
+        out.setdefault(source, []).append(
+            {"key": key, "title": title, "url": GBIF_DATASET_URL + key, "records": n}
+        )
     return out
 
 

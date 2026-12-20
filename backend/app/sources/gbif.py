@@ -8,6 +8,11 @@ Licence:  per record. Only CC0 1.0 and CC BY 4.0 are requested and stored; CC BY
           so it is kept in `attribution`. Cite GBIF.org as the access point. The record's `datasetKey` is
           stored in `dataset_key` so the attributions panel can list and link every dataset in use
           (gbif.org/dataset/{key} carries each dataset's own citation).
+Titles:   GET https://api.gbif.org/v1/dataset/{key} (GBIF registry, no key) for each stored dataset key
+          with no title yet, most records first, at most TITLE_LIMIT per run, so the panel can name
+          datasets instead of showing UUIDs. Only `title` is kept: the citation text names the dataset's
+          authors (personal data), and its GBIF.org page shows it anyway. A failed lookup is skipped and
+          retried on the next run; it never fails the occurrence ingest.
 Left out: `iucnRedListCategory` (IUCN Red List terms rule out commercial use) and observer names
           (`recordedBy`, `identifiedBy`), to avoid storing personal data.
 
@@ -20,17 +25,20 @@ import uuid
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
-from app.models import DataSource, Occurrence, Region
+from app.models import DataSource, GbifDataset, Occurrence, Region
 from app.regions import PILOT_BBOX
 from app.sources.base import http_client
 
 log = logging.getLogger(__name__)
 
 URL = "https://api.gbif.org/v1/occurrence/search"
+DATASET_URL = "https://api.gbif.org/v1/dataset/"
+TITLE_LIMIT = 50  # dataset title lookups per run; the rest wait for the next run
+TITLE_MAX = 300
 PAGE = 300
 MAX_RECORDS = 600  # per region per run
 MAX_REQUESTS = 6  # per region per run
@@ -71,11 +79,11 @@ class GbifAdapter:
         self._today = today
         self._sleep = sleep
 
-    def get(self, client: httpx.Client, params: list[tuple[str, str]]) -> dict:
+    def get(self, client: httpx.Client, params: list[tuple[str, str]] | None = None, url: str = URL) -> dict:
         """GET with up to 2 retries on 429 / 5xx (GBIF has short outages under load)."""
         for attempt in range(3):
             try:
-                resp = client.get(URL, params=params)
+                resp = client.get(url, params=params)
                 if (resp.status_code == 429 or resp.status_code >= 500) and attempt < 2:
                     self._sleep(2 * (attempt + 1))
                     continue
@@ -142,6 +150,7 @@ class GbifAdapter:
                     else:
                         records[values["external_id"]] = values
                 changed += self._upsert(session, records)
+            titled = self._titles(session, client)
         finally:
             if self._client is None:
                 client.close()
@@ -149,8 +158,40 @@ class GbifAdapter:
         if source:
             source.state = "Connected"
         session.commit()
-        log.info("GBIF: %s occurrences added or updated, %s skipped", changed, skipped)
+        log.info(
+            "GBIF: %s occurrences added or updated, %s skipped, %s dataset titles added",
+            changed,
+            skipped,
+            titled,
+        )
         return changed
+
+    def _titles(self, session: Session, client: httpx.Client) -> int:
+        """Store the title of each stored live dataset key that has none yet, up to TITLE_LIMIT per run."""
+        missing = session.scalars(
+            select(Occurrence.dataset_key)
+            .where(
+                Occurrence.source == self.name,
+                Occurrence.is_demo.is_(False),
+                Occurrence.dataset_key.is_not(None),
+                Occurrence.dataset_key.not_in(select(GbifDataset.key)),
+            )
+            .group_by(Occurrence.dataset_key)
+            .order_by(func.count().desc(), Occurrence.dataset_key)  # most-cited datasets first
+            .limit(TITLE_LIMIT)
+        ).all()
+        added = 0
+        for key in missing:
+            try:
+                body = self.get(client, url=DATASET_URL + key)
+            except GbifError as exc:
+                log.warning("GBIF dataset %s: title lookup skipped (%s)", key, exc)
+                continue
+            title = dataset_title(body.get("title") if isinstance(body, dict) else None)
+            if title:
+                session.add(GbifDataset(key=key, title=title))
+                added += 1
+        return added
 
     def _upsert(self, session: Session, records: dict[str, dict]) -> int:
         if not records:
@@ -184,6 +225,14 @@ def dataset_key(value: object) -> str | None:
         return str(uuid.UUID(str(value))) if value else None
     except ValueError:
         return None
+
+
+def dataset_title(value: object) -> str | None:
+    """A dataset title as plain text on one line, cut to fit the column. Not a string means no title."""
+    if not isinstance(value, str):
+        return None
+    title = " ".join(value.split())
+    return (title[: TITLE_MAX - 1] + "…" if len(title) > TITLE_MAX else title) or None
 
 
 def to_occurrence(r: dict, region: Region | None, region_key: str) -> dict | None:

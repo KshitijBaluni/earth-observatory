@@ -1,7 +1,7 @@
 import json
 
 from app import imagery
-from app.models import Alert, ImageryAsset, Occurrence
+from app.models import Alert, GbifDataset, ImageryAsset, Occurrence
 from app.seed.demo import DEMO_FILE, DEMO_LICENCE
 
 DEMO = json.loads(DEMO_FILE.read_text())
@@ -88,10 +88,20 @@ def test_live_mode_lists_gbif_datasets_most_records_first(client):
     _add_live_rows(client)
     gbif = next(s for s in client.get("/api/v1/attributions").json()["sources"] if s["source"] == "GBIF")
     assert gbif["datasets"] == [
-        {"key": DS_A, "url": f"https://www.gbif.org/dataset/{DS_A}", "records": 2},
-        {"key": DS_B, "url": f"https://www.gbif.org/dataset/{DS_B}", "records": 1},
+        {"key": DS_A, "title": None, "url": f"https://www.gbif.org/dataset/{DS_A}", "records": 2},
+        {"key": DS_B, "title": None, "url": f"https://www.gbif.org/dataset/{DS_B}", "records": 1},
     ]  # a record without a dataset key is counted under its licence but lists no dataset
     assert gbif["datasets_total"] == 2
+
+
+def test_dataset_titles_are_given_once_looked_up(client):
+    _add_live_rows(client)
+    with client.app.state.sessionmaker() as s:
+        s.add(GbifDataset(key=DS_B, title="Test mangrove survey"))
+        s.commit()
+    gbif = next(s for s in client.get("/api/v1/attributions").json()["sources"] if s["source"] == "GBIF")
+    assert {d["key"]: d["title"] for d in gbif["datasets"]} == {DS_A: None, DS_B: "Test mangrove survey"}
+    assert [d["records"] for d in gbif["datasets"]] == [2, 1]  # the join doesn't change the counts
 
 
 def test_dataset_list_is_capped_but_the_total_is_not(client, monkeypatch):
