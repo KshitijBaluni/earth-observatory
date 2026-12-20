@@ -4,12 +4,13 @@
 Demo and live data are never mixed in one response.
 """
 
+import math
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
 
 from app import imagery
@@ -61,8 +62,9 @@ def _rows(
     region: str | None = None,
     limit: int | None = None,
     offset: int = 0,
+    where: list[Any] | None = None,
 ) -> list[dict[str, Any]]:
-    q = select(model).where(model.is_demo.is_(mode == "demo"))
+    q = select(model).where(model.is_demo.is_(mode == "demo"), *(where or []))
     if region:
         q = q.where(model.region_key == region)
     q = q.order_by(model.pk).offset(offset)
@@ -275,6 +277,43 @@ def _imagery_credits(session: Session) -> list[dict[str, Any]]:
     return out
 
 
+def _bbox(value: str) -> tuple[float, float, float, float]:
+    """Parse `west,south,east,north` in WGS84 degrees. West > east means the box crosses the antimeridian."""
+    parts = value.split(",")
+    try:
+        west, south, east, north = (float(p) for p in parts)
+    except ValueError:
+        raise HTTPException(422, "bbox must be four numbers: west,south,east,north") from None
+    if not all(map(math.isfinite, (west, south, east, north))):
+        raise HTTPException(422, "bbox values must be finite numbers")
+    if not (-180 <= west <= 180 and -180 <= east <= 180):
+        raise HTTPException(422, "bbox west and east must be between -180 and 180")
+    if not (-90 <= south <= 90 and -90 <= north <= 90):
+        raise HTTPException(422, "bbox south and north must be between -90 and 90")
+    if south > north:
+        raise HTTPException(422, "bbox south must not be greater than north")
+    return west, south, east, north
+
+
+def _alert_filters(category: str | None, since: date | None, bbox: str | None) -> list[Any]:
+    where: list[Any] = []
+    if category is not None:
+        names = [c.strip() for c in category.split(",") if c.strip()]
+        if not names:
+            raise HTTPException(422, "category must name at least one alert category")
+        where.append(Alert.category.in_(names))
+    if since is not None:
+        where.append(Alert.observed_on >= since)
+    if bbox is not None:
+        west, south, east, north = _bbox(bbox)
+        where.append(Alert.lat.between(south, north))
+        if west <= east:
+            where.append(Alert.lon.between(west, east))
+        else:
+            where.append(or_(Alert.lon >= west, Alert.lon <= east))
+    return where
+
+
 @router.get("/api/v1/{collection}")
 def list_collection(
     collection: str,
@@ -283,11 +322,23 @@ def list_collection(
     region: str | None = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
     offset: Annotated[int, Query(ge=0)] = 0,
+    category: Annotated[
+        str | None, Query(description="Alerts only. One or more categories, comma-separated.")
+    ] = None,
+    since: Annotated[date | None, Query(description="Alerts only. Observed on or after this date.")] = None,
+    bbox: Annotated[
+        str | None,
+        Query(description="Alerts only. west,south,east,north in WGS84 degrees; west > east crosses 180°."),
+    ] = None,
 ) -> list[dict[str, Any]]:
+    """Page through one collection in one mode. Alerts also filter by category, date and bounding box."""
     model = COLLECTIONS.get(collection)
     if model is None:
         raise HTTPException(404, f"Unknown collection '{collection}'. Use one of: {', '.join(COLLECTIONS)}")
-    return _rows(session, model, mode, region, limit, offset)
+    if model is not Alert and (category, since, bbox) != (None, None, None):
+        raise HTTPException(422, "category, since and bbox filter alerts only")
+    where = _alert_filters(category, since, bbox) if model is Alert else []
+    return _rows(session, model, mode, region, limit, offset, where)
 
 
 @router.get("/api/v1/{collection}/{record_id}")
