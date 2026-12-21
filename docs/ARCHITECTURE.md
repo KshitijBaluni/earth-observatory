@@ -109,7 +109,7 @@ before deleting the merged branch, or GitHub closes the child.
 | Language | Python 3.12 | Best EO ecosystem (STAC, Sentinel Hub, rasterio). |
 | API | FastAPI + Pydantic v2 + Uvicorn | Async, typed, auto OpenAPI docs at `/docs`. |
 | DB | SQLite (WAL mode) via SQLAlchemy 2 + Alembic | Zero ops. Alembic keeps a clean path to Postgres/PostGIS later. |
-| Geo | Store `lat`, `lon`, `bbox` and GeoJSON text; Shapely for geometry ops | Avoids SpatiaLite setup in v1. |
+| Geo | Points as `lat`, `lon` today; `bbox` and GeoJSON text columns (Shapely for geometry ops) when a feature needs shapes | Avoids SpatiaLite setup in v1. |
 | HTTP clients | `httpx` (async) + `tenacity` retries | One client per source, rate-limit aware. |
 | Scheduled ingest | APScheduler in a separate `worker` process | No Redis/Celery needed for v1. |
 | Imagery | CDSE Sentinel Hub Process and Catalog (STAC) APIs via `httpx` (`app/imagery.py`) | Rendered thumbnails/NDVI via Process API; scene search via the Catalog API. Plain `httpx` rather than `sentinelhub-py` (which uses `requests`), so tests mock it with `httpx.MockTransport` like the source adapters. |
@@ -182,17 +182,27 @@ docs/
 
 ## Data model
 
-Every row keeps `source`, `external_id`, `fetched_at`, `licence`, `is_demo`. `(source, external_id)` is unique, so re-ingesting is idempotent.
+As built in `backend/app/models.py` (migrations 0001–0005).
 
-- `region`: key, name, country, ecosystem, bbox
-- `alert`: category, type, area_ha, confidence, lat, lon, observed_at, status, region_id
-- `restoration_site`: name, area_ha, start, progress, field_status, ndvi, geometry
-- `human_activity`: name, reference, obligation, open_questions, geometry
-- `occurrence`: species, iucn_status, basis, observed_at, lat, lon, dataset_key (GBIF dataset UUID, for dataset credits)
+Every record table (`alert`, `restoration_site`, `human_activity`, `occurrence`, `evidence`) shares these columns:
+`pk` (integer, keeps insertion order), `id` (the public record id the UI uses, unique), `region_key`, `country`,
+`region_name`, `ecosystem`, `lat`, `lon`, and provenance: `source`, `external_id`, `licence`, `attribution`,
+`fetched_at`, `is_demo`. `(source, external_id)` is unique, so re-ingesting is idempotent.
+
+- `region`: key, name, country, lat, lon, ecosystem, ecosystems (JSON list)
+- `alert`: category, type, area_ha, confidence, detection_source, observed_on, status
+- `restoration_site`: name, area_ha, started_on, progress_pct, field_status, ndvi, objective
+- `human_activity`: name, reference, alert_ids (JSON list), obligation, open_questions
+- `occurrence`: species, iucn_status, basis, observed_on, invasive (empty = not reported by the source), dataset_key (GBIF dataset UUID, for dataset credits)
+- `evidence`: category, linked_id (the record it supports), org, url, observed_on, processed_on, method, confidence, status, reviewer, notes, version
 - `gbif_dataset`: key (UUID), title, fetched_at. Source metadata, not a record (no demo flag): names datasets on the Attributions panel
-- `evidence`: category, link_type, link_id, org, url, method, confidence, status, reviewer, notes, version
-- `imagery_asset`: record_id (alert or site), provider, kind (truecolor/ndvi), period (before/after), window_from, window_to, licence, attribution, scene_id, captured_at, cloud_pct, file_path. Unique on (record_id, kind, period).
+- `data_source`: name, url, provides, terms, state, position (the providers listed on the Data sources view)
+- `imagery_asset`: record_id (alert or site), provider, kind (truecolor/ndvi), period (before/after), window_from, window_to, licence, attribution, scene_id, captured_at, cloud_pct, file_path, created_at. Unique on (record_id, kind, period).
 - `source_run`: source, started_at, finished_at, rows_added, error (ingest log, shown on the Data sources view)
+
+No table stores a bounding box or polygon yet: every record is a point (`lat`, `lon`). Geometry columns (GeoJSON
+text, see Stack) arrive with a migration when a feature needs shapes, e.g. the context layers (#13, #14) or real
+restoration sites (#15).
 
 ## API (read-only for the UI)
 
