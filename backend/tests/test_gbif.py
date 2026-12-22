@@ -13,7 +13,7 @@ from app.main import create_app
 from app.models import DataSource, GbifDataset, Occurrence
 from app.seed.demo import seed_demo
 from app.sources import gbif
-from app.sources.gbif import GbifAdapter, dataset_key, dataset_title
+from app.sources.gbif import GbifAdapter, GbifError, dataset_key, dataset_title
 
 SAMPLE = json.loads((Path(__file__).parent / "fixtures" / "gbif_occurrences_sample.json").read_text())
 EMPTY = {"offset": 0, "limit": 300, "endOfRecords": True, "count": 0, "results": []}
@@ -55,10 +55,8 @@ def amazon_only(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, json=SAMPLE if "-65.0 -8.0" in q["geometry"][0] else EMPTY)
 
 
-def adapter(handler=amazon_only):
-    return GbifAdapter(
-        httpx.Client(transport=httpx.MockTransport(handler)), today=TODAY, sleep=lambda s: None
-    )
+def adapter(handler=amazon_only, sleep=lambda s: None):
+    return GbifAdapter(httpx.Client(transport=httpx.MockTransport(handler)), today=TODAY, sleep=sleep)
 
 
 def test_ingest_keeps_only_commercial_licences_and_named_species(factory, settings):
@@ -126,9 +124,23 @@ def test_retries_then_reports_http_errors(factory, settings):
         calls.append(request)
         return httpx.Response(503)
 
-    run = run_adapter(adapter(down), factory, settings)
+    waits = []
+    run = run_adapter(adapter(down, sleep=waits.append), factory, settings)
     assert run.error == "GbifError: GBIF request failed: HTTP 503"
     assert len(calls) == 3  # first try + 2 retries, then the run stops
+    assert waits == [2, 4]
+
+
+def test_rate_limit_is_retried_but_client_errors_are_not(factory, settings):
+    calls = []
+
+    def limited(request):
+        calls.append(request)
+        return httpx.Response(429) if len(calls) == 1 else httpx.Response(400)
+
+    with factory() as s, pytest.raises(GbifError, match="HTTP 400"):
+        adapter(limited).run(s, settings)
+    assert len(calls) == 2  # 429 retried once, 400 not retried
 
 
 def test_transient_error_recovers(factory, settings):

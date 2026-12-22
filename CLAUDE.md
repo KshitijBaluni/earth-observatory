@@ -37,6 +37,7 @@ Shared with GitHub Copilot under `.github/`; `.claude/agents` and `.claude/skill
 - Commercial use is intended. Only ingest data whose licence allows it (CC0, CC BY, public domain, Copernicus/NASA open terms). Never CC BY-NC, IUCN Red List or Google Earth Engine. Store `licence` and attribution on every row.
 - Official APIs only. No scraping.
 - Tests must not call real source APIs: mock them with `httpx.MockTransport` (see `tests/test_firms.py`).
+- Retry 429 / 5xx from source APIs with `tenacity` (see `GbifAdapter.get`), never a hand-written loop.
 - Never log or store request URLs that contain a key. Redact secrets from errors (`app.jobs.scheduler.redact`).
 - No personal data (emails, phone numbers, observer names) in the repo or test fixtures. Don't store observer names from sources.
 - Don't refactor the frontend ad hoc. The split plan lives on issue #3; larger restructuring (ES modules, a framework) needs its own proposal first.

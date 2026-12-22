@@ -34,6 +34,8 @@ class SourceAdapter(Protocol):
 ```
 
 - Use `http_client()` from `base.py` for all HTTP calls (forces IPv4, sets User-Agent).
+- Retry 429 / 5xx with `tenacity` (pattern: `GbifAdapter.get` in `gbif.py`); take a `sleep`
+  argument and pass it to `Retrying(sleep=...)` so tests run without waiting.
 - `enabled()` returns `False` when required credentials aren't configured — don't raise.
 - `run()` fetches, upserts, commits, and returns the count of rows added/updated.
 - Drop any personal-data fields the API returns (observer names, emails, contact info)

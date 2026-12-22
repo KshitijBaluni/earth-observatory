@@ -27,6 +27,7 @@ from datetime import UTC, date, datetime, timedelta
 import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from tenacity import Retrying, retry_if_result, stop_after_attempt, wait_incrementing
 
 from app.config import Settings
 from app.models import DataSource, GbifDataset, Occurrence, Region
@@ -63,6 +64,10 @@ class GbifError(RuntimeError):
     pass
 
 
+def retryable(resp: httpx.Response) -> bool:
+    return resp.status_code == 429 or resp.status_code >= 500
+
+
 def polygon(bbox: tuple[float, float, float, float]) -> str:
     w, s, e, n = bbox
     return f"POLYGON(({w} {s},{e} {s},{e} {n},{w} {n},{w} {s}))"
@@ -80,20 +85,25 @@ class GbifAdapter:
         self._sleep = sleep
 
     def get(self, client: httpx.Client, params: list[tuple[str, str]] | None = None, url: str = URL) -> dict:
-        """GET with up to 2 retries on 429 / 5xx (GBIF has short outages under load)."""
-        for attempt in range(3):
-            try:
-                resp = client.get(url, params=params)
-                if (resp.status_code == 429 or resp.status_code >= 500) and attempt < 2:
-                    self._sleep(2 * (attempt + 1))
-                    continue
-                resp.raise_for_status()
-                return resp.json()
-            except httpx.HTTPStatusError as exc:
-                raise GbifError(f"GBIF request failed: HTTP {exc.response.status_code}") from None
-            except (httpx.HTTPError, ValueError) as exc:
-                raise GbifError(f"GBIF request failed: {type(exc).__name__}") from None
-        raise AssertionError("unreachable")
+        """GET with up to 2 retries on 429 / 5xx, waiting 2 s then 4 s (GBIF has short outages under load).
+
+        Network errors are not retried here: the transport already retries failed connects.
+        """
+        retrying = Retrying(
+            retry=retry_if_result(retryable),
+            stop=stop_after_attempt(3),
+            wait=wait_incrementing(start=2, increment=2),
+            sleep=self._sleep,
+            retry_error_callback=lambda state: state.outcome.result(),  # last response, raised below
+        )
+        try:
+            resp = retrying(client.get, url, params=params)
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.HTTPStatusError as exc:
+            raise GbifError(f"GBIF request failed: HTTP {exc.response.status_code}") from None
+        except (httpx.HTTPError, ValueError) as exc:
+            raise GbifError(f"GBIF request failed: {type(exc).__name__}") from None
 
     def enabled(self, settings: Settings) -> bool:
         return True  # no key needed
