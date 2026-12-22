@@ -137,6 +137,3 @@ quadrantChart
   credits cached Copernicus imagery with its data years (#46) and lists every GBIF dataset behind the live species
   records, linked to its GBIF.org page (#51), named by title once the worker has looked it up (#62). Still open on #19: the source of the world map outline.
 - `iucn_status` stays empty by design (IUCN terms bar commercial use).
-- Docs drift: the Data model section in [ARCHITECTURE.md](ARCHITECTURE.md#data-model) lists `region.bbox` and a
-  `geometry` column on restoration sites and human activity; `models.py` has neither. Owner to decide: fix the doc,
-  or file the work.
