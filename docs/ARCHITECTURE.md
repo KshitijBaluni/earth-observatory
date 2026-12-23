@@ -120,7 +120,7 @@ before deleting the merged branch, or GitHub closes the child.
 | Packaging | `uv` + `pyproject.toml` | Fast, reproducible installs in Docker. |
 | Deploy | Docker Compose: `api`, `worker`, `caddy` (HTTPS) on one small VM | Running in minutes on any VM. |
 | Backups | Litestream 0.5 → S3-compatible bucket (compose profile `backup`) ✅ | Continuous SQLite backups, 7 days of point-in-time restore. Runbook: [BACKUPS.md](BACKUPS.md). |
-| CI/CD | GitHub Actions: lint + test, build image → GHCR ✅ (#56), deploy | Pages keeps hosting the static demo. |
+| CI/CD | GitHub Actions: lint + test, `compose.yaml` validated with all profiles ✅ (#74), build image → GHCR ✅ (#56), deploy | Pages keeps hosting the static demo. |
 
 SQLite limit: one writer and one host. Fine for this scale. Move to Postgres + PostGIS when there are multiple instances, heavy spatial queries, or many concurrent writers.
 

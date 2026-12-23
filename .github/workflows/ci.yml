@@ -49,6 +49,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Validate compose.yaml with every profile on, so a spec error (like the env_file mapping in #34)
+      # fails the PR instead of `docker compose up` on the server. No .env needed: every env_file is optional.
+      - name: compose.yaml is valid (all profiles)
+        run: docker compose --profile prod --profile backup config --quiet
       - run: docker build -f docker/Dockerfile -t earth-observatory:ci .
 
   backup-restore:
