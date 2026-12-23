@@ -15,6 +15,12 @@ from app.models import Alert, ImageryAsset
 
 CLIENT_ID = "test-client-id"
 SECRET = "test-secret-0123456789"
+
+
+def no_wait(seconds: float) -> None:
+    """Injected as the retry sleep, so retried requests don't slow the tests down."""
+
+
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 LIVE_ID = "FIRMS-test-1"
 
@@ -79,7 +85,7 @@ class FakeCdse:
 
 def make_client(settings, fake: FakeCdse) -> TestClient:
     app = create_app(settings)
-    app.state.cdse = CdseClient(settings, httpx.Client(transport=httpx.MockTransport(fake)))
+    app.state.cdse = CdseClient(settings, httpx.Client(transport=httpx.MockTransport(fake)), sleep=no_wait)
     return TestClient(app)
 
 
@@ -220,7 +226,7 @@ def test_token_failure_does_not_leak_the_secret(keyed, caplog):
         return httpx.Response(401, text=f"invalid client secret {SECRET}")
 
     app = create_app(keyed)
-    app.state.cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)))
+    app.state.cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)), sleep=no_wait)
     with TestClient(app) as c:
         add_live_alert(c)
         r = c.get(f"/api/v1/imagery/{LIVE_ID}/truecolor/after.png")
@@ -240,7 +246,7 @@ def test_expired_token_is_refreshed_once(keyed):
             return httpx.Response(401)
         return httpx.Response(200, content=PNG)
 
-    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)))
+    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)), sleep=no_wait)
     assert cdse.render({}) == PNG
     assert calls == {"token": 2, "process": 2}
 
@@ -342,7 +348,7 @@ def test_catalog_search_follows_next_pages(keyed):
         bodies.append(body)
         return httpx.Response(200, json=pages[body.get("next")])
 
-    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)))
+    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)), sleep=no_wait)
     features = cdse.search_scenes(imagery.catalog_body([0, 0, 1, 1], date(2026, 6, 1), date(2026, 6, 30)))
     assert [f["id"] for f in features] == ["p1", "p2"]
     assert [b.get("next") for b in bodies] == [None, 1, 2]  # stops on an empty page
@@ -361,7 +367,7 @@ def test_catalog_search_stops_after_max_pages(keyed):
             200, json={"features": [feature(f"s{n}", "2026-06-01T10:00:00Z", 5.0)], "context": {"next": n}}
         )
 
-    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)))
+    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)), sleep=no_wait)
     assert len(cdse.search_scenes({"limit": 100})) == imagery.CATALOG_MAX_PAGES
     assert len(calls) == imagery.CATALOG_MAX_PAGES
 
@@ -372,6 +378,44 @@ def test_catalog_bad_json_is_an_imagery_error(keyed):
             return httpx.Response(200, json={"access_token": "tok", "expires_in": 600})
         return httpx.Response(200, text="<html>maintenance</html>")
 
-    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)))
+    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)), sleep=no_wait)
     with pytest.raises(imagery.ImageryError):
         cdse.search_scenes({})
+
+
+def test_process_retries_5xx_then_renders(keyed):
+    statuses = iter([503, 200])
+    waits: list[float] = []
+
+    def handler(req):
+        if req.url.path.endswith("/openid-connect/token"):
+            return httpx.Response(200, json={"access_token": "tok-1", "expires_in": 600})
+        return httpx.Response(next(statuses), content=PNG)
+
+    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)), sleep=waits.append)
+    assert cdse.render({}) == PNG
+    assert waits == [2]
+
+
+def test_rate_limit_gives_up_after_three_tries_and_client_errors_are_not_retried(keyed):
+    calls = {"process": 0}
+    waits: list[float] = []
+    status = {"code": 429}
+
+    def handler(req):
+        if req.url.path.endswith("/openid-connect/token"):
+            return httpx.Response(200, json={"access_token": "tok-1", "expires_in": 600})
+        calls["process"] += 1
+        return httpx.Response(status["code"], text=f"error {SECRET}")
+
+    cdse = CdseClient(keyed, httpx.Client(transport=httpx.MockTransport(handler)), sleep=waits.append)
+    with pytest.raises(imagery.ImageryError, match="HTTP 429") as err:
+        cdse.render({})
+    assert (calls["process"], waits) == (3, [2, 4])
+    assert SECRET not in str(err.value)
+
+    calls["process"], status["code"] = 0, 400
+    waits.clear()
+    with pytest.raises(imagery.ImageryError, match="HTTP 400"):
+        cdse.render({})
+    assert (calls["process"], waits) == (1, [])

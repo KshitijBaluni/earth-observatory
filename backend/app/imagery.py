@@ -37,6 +37,7 @@ from typing import Literal
 import httpx
 
 from app.config import Settings
+from app.sources.base import retrying
 
 Kind = Literal["truecolor", "ndvi"]
 Period = Literal["before", "after"]
@@ -206,10 +207,13 @@ class _Token:
 class CdseClient:
     """OAuth2 client-credentials token (cached until shortly before expiry) and Process API renders."""
 
-    def __init__(self, settings: Settings, client: httpx.Client | None = None, clock=time.monotonic):
+    def __init__(
+        self, settings: Settings, client: httpx.Client | None = None, clock=time.monotonic, sleep=time.sleep
+    ):
         self._settings = settings
         self._client = client
         self._clock = clock
+        self._sleep = sleep
         self._token = _Token()
 
     def _http(self) -> httpx.Client:
@@ -242,13 +246,21 @@ class CdseClient:
         return self._token.value
 
     def _post(self, path: str, body: dict, accept: str, what: str) -> httpx.Response:
-        """POST with the bearer token; on a 401 fetch a new token once. Raises on any other non-200."""
+        """POST with the bearer token; on a 401 fetch a new token once. Raises on any other non-200.
+
+        429 / 5xx get up to 3 tries, 2 s then 4 s apart (`retrying`). A 429 means the request was refused,
+        so a retry spends no extra processing quota.
+        """
         url = f"{self._settings.cdse_base_url.rstrip('/')}{path}"
+
+        def send() -> httpx.Response:
+            return self._http().post(
+                url, json=body, headers={"Authorization": f"Bearer {self.token()}", "Accept": accept}
+            )
+
         for attempt in range(2):
             try:
-                resp = self._http().post(
-                    url, json=body, headers={"Authorization": f"Bearer {self.token()}", "Accept": accept}
-                )
+                resp = retrying(self._sleep)(send)
             except httpx.HTTPError as exc:
                 raise ImageryError(f"CDSE {what} request failed: {type(exc).__name__}") from None
             if resp.status_code == 401 and attempt == 0:

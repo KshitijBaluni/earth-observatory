@@ -20,7 +20,8 @@ Python 3.12, FastAPI, SQLAlchemy 2 + Alembic on SQLite (WAL), APScheduler worker
   requests — it forces IPv4 (some providers, e.g. FIRMS, publish IPv6 addresses that hang
   on some networks) and sets a consistent User-Agent.
   Retry 429 / 5xx responses with `tenacity`
-  (pattern: `GbifAdapter.get` in `app/sources/gbif.py`), not a hand-written loop,
+  through `retrying(sleep)` in `app/sources/base.py` (used by GBIF, FIRMS and CDSE imagery),
+  not a hand-written loop,
   and inject its `sleep` so tests don't wait.
 - `app/jobs/scheduler.py` runs adapters on their `interval_minutes` and logs each run to the
   `source_run` table. `app/jobs/run_once.py` runs one source on demand:
