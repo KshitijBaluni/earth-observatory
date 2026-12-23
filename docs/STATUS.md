@@ -1,6 +1,6 @@
 # Status, risks and issues
 
-Snapshot: **2026-12-21**, `main` at `866134c`. Design and diagrams of the system: [ARCHITECTURE.md](ARCHITECTURE.md).
+Snapshot: **2026-12-23**, `main` at `cb8434d`. Design and diagrams of the system: [ARCHITECTURE.md](ARCHITECTURE.md).
 Update this file when a phase, risk or blocker changes. Nightly progress is in the `Nightly report` issues.
 
 ## Progress
@@ -29,7 +29,7 @@ gantt
 | 1 First live data | 16 | 1 | #11 GitHub agent (owner: secret) |
 | 2 Forest + imagery | 5 | 2 | #12 imagery: built, needs one test with real CDSE credentials (owner); #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
-| 4 Hardening | 18 | 4 | #4 rest (Story contrast decision: owner; screen-reader pass: needs a person), #19 rest (world outline source: owner); #16 SSH deploy (needs VPS; image → GHCR done), #17 blocked |
+| 4 Hardening | 18 | 5 | #74 compose check (in review, #75); #4 rest (Story contrast decision: owner; screen-reader pass: needs a person), #19 rest (world outline source: owner); #16 SSH deploy (needs VPS; image → GHCR done), #17 blocked |
 | 5 In-product AI | 1 | 1 | #21: design proposal in [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md); build waits on owner decisions (budget, key, model, data handling) |
 
 ## What shipped (on `main`)
@@ -62,12 +62,22 @@ gantt
 | #58 | `/api/v1/alerts` filters: `category`, `since`, `bbox` (closes #54) |
 | #60 | Planning view "What is real" table brought up to date (closes #55) |
 | #61 | CI publishes the image to GHCR on every merge to `main` (closes #56; first run passed 2026-12-20) |
+| #64, #67 | Docs: status refresh; `ARCHITECTURE.md` Data model section matches `models.py` |
 
 Live demo (static, demo data): https://kshitijbaluni.github.io/earth-observatory/
 
 ## Open PRs
 
-None: everything up to #62 is merged. Each night's PRs are listed in that night's `Nightly report` issue.
+Each night's PRs are also listed in that night's `Nightly report` issue.
+
+| PR | Issue | Change | Depends on |
+|---|---|---|---|
+| #69 | #70 | GBIF 429/5xx retry uses `tenacity` (same behaviour); Stack table corrected | — |
+| #73 | #72 | FIRMS and CDSE imagery get the same retry through one shared `retrying()` policy | #69 (stacked) |
+| #75 | #74 | CI validates `compose.yaml` with all profiles (`docker compose config`, R2) | — |
+| this PR | #76 | This status refresh and the work queue below | #75 (stacked) |
+
+Merge order: #69 → #73 (retarget it to `main` first), and #75 → #76 the same way. The two chains are independent.
 
 ## Blocked on the owner
 
@@ -90,9 +100,29 @@ flowchart LR
   class I2,I13,I14,I15,I16,I17,I11,P32x,P34x,A4,A19,I21 b
 ```
 
-Unblocked work left: none that the agent can finish alone. Every open issue now carries `needs-owner`, including
-#4 (Story decision, screen-reader pass) and #19 (world outline source). #21's design is proposed; building it waits
-on the owner. The nightly agent has no work unless some of these are decided or new issues are filed.
+## Nightly work queue
+
+What the nightly agent (02:00–06:00 IST, one PR per run) can build, in order. When this list is empty, it does
+nothing until a `needs-owner` label is removed or a new issue is filed.
+
+**Ready now:** nothing beyond the open PRs above (#72, #74, #76 are in review).
+
+**Unblocked by one owner answer** (reply on the issue and remove `needs-owner`; the next night builds it):
+
+| Issue | What the owner decides or provides | What the agent then builds |
+|---|---|---|
+| #4 | Story view: keep the dimmed chapters (and accept the AA miss), or raise their contrast | The contrast fix and an `ACCESSIBILITY.md` update |
+| #19 | Which source the world outline (`js/data/world.js`) is credited to, or a replacement with a known licence | The credit on the Attributions panel, or the swapped outline |
+| #2 | GFW key in the server `.env`, GLAD-L/GLAD-S2 terms confirmed, and `data-api.globalforestwatch.org` allowed in the agent's network | The GFW integrated-alerts adapter, mocked tests, off without a key |
+| #13 / #14 | Dataset licences confirmed, and the PDOK / Mangrove Watch hosts allowed in the agent's network | Context-layer adapters (first geometry migration) |
+| #15 | Where real restoration sites come from | Site import and the NDVI time series |
+| #16 | VPS provider, region and SSH access | The SSH deploy step after the GHCR publish |
+| #17 | Sign-in method | Collaborator login and roles |
+| #11 | `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY` as a repo secret | The `@claude` GitHub Action workflow |
+| #21 | Go/no-go, budget, key holder, model (see [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md)) | Evidence summaries, then alert triage |
+
+**Needs the owner's hands, not code:** one real CDSE credential test (#12), one real GBIF run to check dataset
+titles (R5), a backup bucket (#34), and a screen-reader pass (#4).
 
 ## Risks
 
@@ -125,7 +155,7 @@ quadrantChart
 | R7 | **Backups not switched on.** Litestream is on `main` (#34) but no bucket is chosen, so SQLite lives on one volume. | Low (no server yet) | High | Pick a bucket and add its keys before the first deploy. | #34 |
 | R8 | **Imagery spends free CDSE quota** on a public endpoint. | Medium | Medium | Daily cap `IMAGERY_DAILY_LIMIT`; demo alerts never render; NDVI only on click; pre-render off by default and capped at half the daily limit. | #12 |
 | R9 | ✅ **Resolved 2026-12-17** (#41). three.js and Inter are served from `frontend/vendor/`; no CDN or Google Fonts requests. | — | — | Done. A test fails if a CDN link returns. | #20 |
-| R10 | **Agent work queue empty.** All 11 open issues wait on the owner. | High | Low | Decide the blockers above. | `needs-owner` |
+| R10 | **Agent work queue nearly empty.** Apart from the three in review (#72, #74, #76), all 11 open issues wait on the owner. | High | Low | Answer one row of the [Nightly work queue](#nightly-work-queue) table. | `needs-owner` |
 
 ## Known issues
 
