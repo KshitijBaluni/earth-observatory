@@ -13,7 +13,7 @@ from app.imagery import CdseClient
 from app.jobs import scheduler as worker
 from app.jobs.prerender import AFTER_MIN_AGE_DAYS, prerender
 from app.models import Alert, ImageryAsset
-from tests.test_imagery import SECRET, FakeCdse
+from tests.test_imagery import SECRET, FakeCdse, no_wait
 
 TODAY = imagery.today_utc()
 
@@ -61,7 +61,7 @@ def alert(n, age_days, confidence=None, demo=False, lat=-3.1):
 
 
 def run(settings, factory, fake, no_scene=None):
-    cdse = CdseClient(settings, httpx.Client(transport=httpx.MockTransport(fake)))
+    cdse = CdseClient(settings, httpx.Client(transport=httpx.MockTransport(fake)), sleep=no_wait)
     return prerender(factory, settings, cdse, set() if no_scene is None else no_scene)
 
 
@@ -130,7 +130,7 @@ def test_provider_error_ends_the_run_without_leaking(on, caplog):
     fake = FakeCdse(process_status=500)
     factory = setup(on, [alert(1, 6), alert(2, 6)])
     assert run(on, factory, fake) == 0
-    assert len(fake.renders) == 1 and not stored(factory)
+    assert len(fake.renders) == 3 and not stored(factory)  # one alert: 3 tries on the 500, then the run stops
     assert "Pre-render stopped" in caplog.text and SECRET not in caplog.text
 
 

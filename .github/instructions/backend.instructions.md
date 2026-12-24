@@ -19,6 +19,10 @@ Python 3.12, FastAPI, SQLAlchemy 2 + Alembic on SQLite (WAL), APScheduler worker
   `ADAPTERS` in `app/sources/__init__.py`. Use `http_client()` from `base.py` for outbound
   requests — it forces IPv4 (some providers, e.g. FIRMS, publish IPv6 addresses that hang
   on some networks) and sets a consistent User-Agent.
+  Retry 429 / 5xx responses with `tenacity`
+  through `retrying(sleep)` in `app/sources/base.py` (used by GBIF, FIRMS and CDSE imagery),
+  not a hand-written loop,
+  and inject its `sleep` so tests don't wait.
 - `app/jobs/scheduler.py` runs adapters on their `interval_minutes` and logs each run to the
   `source_run` table. `app/jobs/run_once.py` runs one source on demand:
   `uv run python -m app.jobs.run_once "NASA FIRMS"`.

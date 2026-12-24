@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.models import DataSource, GbifDataset, Occurrence, Region
 from app.regions import PILOT_BBOX
-from app.sources.base import http_client
+from app.sources.base import http_client, retrying
 
 log = logging.getLogger(__name__)
 
@@ -80,20 +80,18 @@ class GbifAdapter:
         self._sleep = sleep
 
     def get(self, client: httpx.Client, params: list[tuple[str, str]] | None = None, url: str = URL) -> dict:
-        """GET with up to 2 retries on 429 / 5xx (GBIF has short outages under load)."""
-        for attempt in range(3):
-            try:
-                resp = client.get(url, params=params)
-                if (resp.status_code == 429 or resp.status_code >= 500) and attempt < 2:
-                    self._sleep(2 * (attempt + 1))
-                    continue
-                resp.raise_for_status()
-                return resp.json()
-            except httpx.HTTPStatusError as exc:
-                raise GbifError(f"GBIF request failed: HTTP {exc.response.status_code}") from None
-            except (httpx.HTTPError, ValueError) as exc:
-                raise GbifError(f"GBIF request failed: {type(exc).__name__}") from None
-        raise AssertionError("unreachable")
+        """GET with up to 2 retries on 429 / 5xx, waiting 2 s then 4 s (GBIF has short outages under load).
+
+        Network errors are not retried here: the transport already retries failed connects.
+        """
+        try:
+            resp = retrying(self._sleep)(client.get, url, params=params)
+            resp.raise_for_status()
+            return resp.json()
+        except httpx.HTTPStatusError as exc:
+            raise GbifError(f"GBIF request failed: HTTP {exc.response.status_code}") from None
+        except (httpx.HTTPError, ValueError) as exc:
+            raise GbifError(f"GBIF request failed: {type(exc).__name__}") from None
 
     def enabled(self, settings: Settings) -> bool:
         return True  # no key needed

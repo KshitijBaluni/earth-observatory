@@ -15,6 +15,7 @@ The MAP_KEY sits in the URL path, so URLs are never logged and errors are redact
 import csv
 import io
 import logging
+import time
 from datetime import UTC, date, datetime
 
 import httpx
@@ -24,7 +25,7 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.models import Alert, DataSource, Region
 from app.regions import PILOT_BBOX
-from app.sources.base import http_client
+from app.sources.base import http_client, retrying
 
 # httpx logs every request URL at INFO, which would leak the MAP_KEY.
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -49,8 +50,9 @@ class FirmsAdapter:
     attribution = "NASA FIRMS (LANCE / EOSDIS), VIIRS 375 m active fire product"
     interval_minutes = 180
 
-    def __init__(self, client: httpx.Client | None = None):
+    def __init__(self, client: httpx.Client | None = None, sleep=time.sleep):
         self._client = client
+        self._sleep = sleep
 
     def enabled(self, settings: Settings) -> bool:
         return bool(settings.firms_map_key)
@@ -61,7 +63,8 @@ class FirmsAdapter:
         key = settings.firms_map_key
         url = f"{BASE_URL}/{key}/{sensor}/{','.join(str(v) for v in bbox)}/{DAY_RANGE}"
         try:
-            resp = client.get(url)
+            # 429 / 5xx: up to 3 tries, 2 s then 4 s apart (FIRMS has short outages and a rate limit).
+            resp = retrying(self._sleep)(client.get, url)
             resp.raise_for_status()
         except httpx.HTTPError as exc:
             # str(exc) can contain the URL, and the URL contains the key.
