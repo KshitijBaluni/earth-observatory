@@ -110,13 +110,13 @@ before deleting the merged branch, or GitHub closes the child.
 | API | FastAPI + Pydantic v2 + Uvicorn | Async, typed, auto OpenAPI docs at `/docs`. |
 | DB | SQLite (WAL mode) via SQLAlchemy 2 + Alembic | Zero ops. Alembic keeps a clean path to Postgres/PostGIS later. |
 | Geo | Points as `lat`, `lon` today; `bbox` and GeoJSON text columns (Shapely for geometry ops) when a feature needs shapes | Avoids SpatiaLite setup in v1. |
-| HTTP clients | `httpx` (async) + `tenacity` retries | One client per source, rate-limit aware. |
+| HTTP clients | `httpx` + `tenacity` retries ✅ | One client per source, rate-limit aware. GBIF retries 429/5xx twice (2 s, then 4 s) with `tenacity`; new adapters follow the same pattern. |
 | Scheduled ingest | APScheduler in a separate `worker` process | No Redis/Celery needed for v1. |
 | Imagery | CDSE Sentinel Hub Process and Catalog (STAC) APIs via `httpx` (`app/imagery.py`) | Rendered thumbnails/NDVI via Process API; scene search via the Catalog API. Plain `httpx` rather than `sentinelhub-py` (which uses `requests`), so tests mock it with `httpx.MockTransport` like the source adapters. |
 | Image cache | PNG/COG files on a Docker volume, path stored in DB | Never put image blobs in SQLite. |
 | Frontend | Existing UI, served by FastAPI; inline arrays replaced by `fetch('/api/...')` | No rewrite. Split into ordered classic scripts, no build step (issue #3). three.js and Inter are vendored in `frontend/vendor/` (#20): no third-party requests. |
 | Config | `pydantic-settings`, `.env` (git-ignored), `.env.example` committed | All keys server-side only. |
-| Quality | `pytest`, `ruff`, `mypy` (optional), `respx` to mock source APIs | Tests never hit real APIs. |
+| Quality | `pytest`, `ruff`, `mypy` (optional), `httpx.MockTransport` to mock source APIs | Tests never hit real APIs. |
 | Packaging | `uv` + `pyproject.toml` | Fast, reproducible installs in Docker. |
 | Deploy | Docker Compose: `api`, `worker`, `caddy` (HTTPS) on one small VM | Running in minutes on any VM. |
 | Backups | Litestream 0.5 → S3-compatible bucket (compose profile `backup`) ✅ | Continuous SQLite backups, 7 days of point-in-time restore. Runbook: [BACKUPS.md](BACKUPS.md). |
@@ -331,6 +331,7 @@ Summarising an alert's evidence and suggesting a review order for new alerts. Bu
 | Branch protection | `main`: PR required (0 approvals), checks backend, demo-data-in-sync, frontend-format, docker; applies to admins; no force-push or deletion. Strict up-to-date off, so stacked PRs merge without rebasing. | 2026-12-16 |
 | Accessibility | WCAG 2.1 AA. Passes merged in #35, #39, #47; details in `docs/ACCESSIBILITY.md`. Clickable rows get a real button in the ID cell; search is an ARIA combobox (`aria-activedescendant`); scrolling tables get a Tab stop only when they overflow; 3D markers are reached from the terrain records list (one Tab stop, arrow keys); the canvas is a separate Tab stop for the camera only (arrow keys orbit, + / − zoom). | 2026-12-19 |
 | Third-party assets (#20) | three.js r128 and Inter are committed in `frontend/vendor/` with their licences (MIT, OFL 1.1), served by the app and by Pages. Inter keeps Google Fonts' exact files and 28 `@font-face` rules so rendering doesn't change. No CDN, so no third-party requests from the page (GDPR, outages). | 2026-12-17 |
+| Retries | `tenacity` for source-API retries (owner, #68), replacing GBIF's hand-written loop. Behaviour unchanged: 3 tries on 429/5xx, 2 s and 4 s waits; network errors are left to the transport's connect retries. | 2026-12-22 |
 | Commercial use | Yes, eventually. Only commercially licensed data. IUCN and Earth Engine excluded, GBIF NC records filtered. | 2026-12-15 |
 
 ## Still open
