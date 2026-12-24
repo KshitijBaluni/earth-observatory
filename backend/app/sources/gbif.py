@@ -27,12 +27,11 @@ from datetime import UTC, date, datetime, timedelta
 import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from tenacity import Retrying, retry_if_result, stop_after_attempt, wait_incrementing
 
 from app.config import Settings
 from app.models import DataSource, GbifDataset, Occurrence, Region
 from app.regions import PILOT_BBOX
-from app.sources.base import http_client
+from app.sources.base import http_client, retrying
 
 log = logging.getLogger(__name__)
 
@@ -64,10 +63,6 @@ class GbifError(RuntimeError):
     pass
 
 
-def retryable(resp: httpx.Response) -> bool:
-    return resp.status_code == 429 or resp.status_code >= 500
-
-
 def polygon(bbox: tuple[float, float, float, float]) -> str:
     w, s, e, n = bbox
     return f"POLYGON(({w} {s},{e} {s},{e} {n},{w} {n},{w} {s}))"
@@ -89,15 +84,8 @@ class GbifAdapter:
 
         Network errors are not retried here: the transport already retries failed connects.
         """
-        retrying = Retrying(
-            retry=retry_if_result(retryable),
-            stop=stop_after_attempt(3),
-            wait=wait_incrementing(start=2, increment=2),
-            sleep=self._sleep,
-            retry_error_callback=lambda state: state.outcome.result(),  # last response, raised below
-        )
         try:
-            resp = retrying(client.get, url, params=params)
+            resp = retrying(self._sleep)(client.get, url, params=params)
             resp.raise_for_status()
             return resp.json()
         except httpx.HTTPStatusError as exc:

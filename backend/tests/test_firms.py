@@ -134,3 +134,38 @@ def test_live_bootstrap_only_carries_recent_alerts(factory, settings):
     assert [a["id"] for a in body["alerts"]] == ["T-0", "T-1"]  # newest first, old one left out
     assert body["live_window"]["days"] == LIVE_WINDOW_DAYS
     assert len(everything) == 3
+
+
+def test_server_errors_are_retried_then_succeed(factory, keyed):
+    seen: set[str] = set()
+    waits: list[float] = []
+
+    def flaky(req):
+        if req.url.path not in seen:  # every URL fails once with a 503, then answers
+            seen.add(req.url.path)
+            return httpx.Response(503, text="busy")
+        return amazon_only(req)
+
+    with factory() as s:
+        n = FirmsAdapter(mock_client(flaky), sleep=waits.append).run(s, keyed)
+    assert n == len(SAMPLE.splitlines()) - 1
+    assert waits == [2] * len(seen)
+
+
+def test_rate_limit_gives_up_redacted_and_client_errors_are_not_retried(factory, keyed):
+    calls: list[str] = []
+    waits: list[float] = []
+    status = {"code": 429}
+
+    def handler(req):
+        calls.append(req.url.path)
+        return httpx.Response(status["code"], text=f"limit for {KEY}")
+
+    run = run_adapter(FirmsAdapter(mock_client(handler), sleep=waits.append), factory, keyed)
+    assert run.error and "HTTPStatusError" in run.error and KEY not in run.error
+    assert (len(calls), waits) == (3, [2, 4])  # the first request fails the run after 3 tries
+
+    calls.clear(), waits.clear()
+    status["code"] = 400
+    run = run_adapter(FirmsAdapter(mock_client(handler), sleep=waits.append), factory, keyed)
+    assert run.error and (len(calls), waits) == (1, [])
