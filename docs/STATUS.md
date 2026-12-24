@@ -1,6 +1,6 @@
 # Status, risks and issues
 
-Snapshot: **2026-12-23**, `main` at `cb8434d`. Design and diagrams of the system: [ARCHITECTURE.md](ARCHITECTURE.md).
+Snapshot: **2026-12-25**, `main` at `3f2c450`. Design and diagrams of the system: [ARCHITECTURE.md](ARCHITECTURE.md).
 Update this file when a phase, risk or blocker changes. Nightly progress is in the `Nightly report` issues.
 
 ## Progress
@@ -29,7 +29,7 @@ gantt
 | 1 First live data | 16 | 1 | #11 GitHub agent (owner: secret) |
 | 2 Forest + imagery | 5 | 2 | #12 imagery: built, needs one test with real CDSE credentials (owner); #2 GFW (blocked) |
 | 3 Context layers | 0 | 3 | #13, #14, #15 (all blocked) |
-| 4 Hardening | 18 | 5 | #74 compose check (in review, #75); #4 rest (Story contrast decision: owner; screen-reader pass: needs a person), #19 rest (world outline source: owner); #16 SSH deploy (needs VPS; image → GHCR done), #17 blocked |
+| 4 Hardening | 20 | 4 | #4 rest (Story contrast decision: owner; screen-reader pass: needs a person), #19 rest (world outline source: owner); #16 SSH deploy (needs VPS; image → GHCR done), #17 blocked |
 | 5 In-product AI | 1 | 1 | #21: design proposal in [IN_PRODUCT_AI.md](IN_PRODUCT_AI.md); build waits on owner decisions (budget, key, model, data handling) |
 
 ## What shipped (on `main`)
@@ -63,6 +63,9 @@ gantt
 | #60 | Planning view "What is real" table brought up to date (closes #55) |
 | #61 | CI publishes the image to GHCR on every merge to `main` (closes #56; first run passed 2026-12-20) |
 | #64, #67 | Docs: status refresh; `ARCHITECTURE.md` Data model section matches `models.py` |
+| #69, #73 | GBIF, FIRMS and CDSE imagery retry 429/5xx with `tenacity` through one shared `retrying()` policy (#70, closes #72) |
+| #75 | CI validates `compose.yaml` with all profiles (`docker compose config`, closes #74) |
+| #77 | Docs: status refresh and the nightly work queue (closes #76) |
 
 Live demo (static, demo data): https://kshitijbaluni.github.io/earth-observatory/
 
@@ -70,14 +73,7 @@ Live demo (static, demo data): https://kshitijbaluni.github.io/earth-observatory
 
 Each night's PRs are also listed in that night's `Nightly report` issue.
 
-| PR | Issue | Change | Depends on |
-|---|---|---|---|
-| #69 | #70 | GBIF 429/5xx retry uses `tenacity` (same behaviour); Stack table corrected | — |
-| #73 | #72 | FIRMS and CDSE imagery get the same retry through one shared `retrying()` policy | #69 (stacked) |
-| #75 | #74 | CI validates `compose.yaml` with all profiles (`docker compose config`, R2) | — |
-| this PR | #76 | This status refresh and the work queue below | #75 (stacked) |
-
-Merge order: #69 → #73 (retarget it to `main` first), and #75 → #76 the same way. The two chains are independent.
+None, apart from the PR for #79 that brings this file up to date.
 
 ## Blocked on the owner
 
@@ -105,7 +101,7 @@ flowchart LR
 What the nightly agent (02:00–06:00 IST, one PR per run) can build, in order. When this list is empty, it does
 nothing until a `needs-owner` label is removed or a new issue is filed.
 
-**Ready now:** nothing beyond the open PRs above (#72, #74, #76 are in review).
+**Ready now:** nothing. #70 (tenacity retries) is built on `main` (#69, #73) and can be closed.
 
 **Unblocked by one owner answer** (reply on the issue and remove `needs-owner`; the next night builds it):
 
@@ -155,7 +151,7 @@ quadrantChart
 | R7 | **Backups not switched on.** Litestream is on `main` (#34) but no bucket is chosen, so SQLite lives on one volume. | Low (no server yet) | High | Pick a bucket and add its keys before the first deploy. | #34 |
 | R8 | **Imagery spends free CDSE quota** on a public endpoint. | Medium | Medium | Daily cap `IMAGERY_DAILY_LIMIT`; demo alerts never render; NDVI only on click; pre-render off by default and capped at half the daily limit. | #12 |
 | R9 | ✅ **Resolved 2026-12-17** (#41). three.js and Inter are served from `frontend/vendor/`; no CDN or Google Fonts requests. | — | — | Done. A test fails if a CDN link returns. | #20 |
-| R10 | **Agent work queue nearly empty.** Apart from the three in review (#72, #74, #76), all 11 open issues wait on the owner. | High | Low | Answer one row of the [Nightly work queue](#nightly-work-queue) table. | `needs-owner` |
+| R10 | **Agent work queue empty.** All 11 open milestone issues wait on the owner; #70 is built and only needs closing. | High | Low | Answer one row of the [Nightly work queue](#nightly-work-queue) table. | `needs-owner` |
 
 ## Known issues
 
